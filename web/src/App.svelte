@@ -53,24 +53,45 @@
   let b0 = 1;
   let flyGoal = 1;
   let heroPos = { x: 0, y: 0, s: 1 };
+  // Entre dous sitios grandes (inicio ↔ descarga) o trasno non salta: leva a diferenza e vaina quitando co mesmo vo.
+  let heroNode: HTMLElement | null = null;
+  let carry = { x: 0, y: 0, s: 0 };
+  let carryT = -1e9;
+  const carrying = () => performance.now() - carryT < FLIGHT_MS;
   const FLIGHT_MS = 200;
   const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   function place() {
     if (!logoEl) return;
     const slot = logoEl.getBoundingClientRect();
     const dock = { x: slot.left + (slot.width - 32) / 2, y: slot.top + (slot.height - 32) / 2, s: 32 / 160 };
-    const h = $heroEl?.getBoundingClientRect();
-    if (h && h.width > 0) heroPos = { x: h.left, y: h.top, s: h.width / 160 };
-    else if (!measured) heroPos = dock;
+    const node = $heroEl;
+    const h = node?.getBoundingClientRect();
+    let hp = heroPos;
+    if (node && h && h.width > 0) {
+      const np = { x: h.left, y: h.top, s: h.width / 160 };
+      if (node !== heroNode) {
+        if (heroNode && measured && blend === 0) {
+          carry = { x: heroPos.x - np.x, y: heroPos.y - np.y, s: heroPos.s - np.s };
+          carryT = performance.now();
+        }
+        heroNode = node;
+      }
+      heroPos = np;
+      const c = carrying() ? 1 - ease((performance.now() - carryT) / FLIGHT_MS) : 0;
+      hp = { x: np.x + carry.x * c, y: np.y + carry.y * c, s: np.s + carry.s * c };
+    } else if (!measured) hp = heroPos = dock;
     const e = ease(blend);
-    fly = { x: heroPos.x + (dock.x - heroPos.x) * e, y: heroPos.y + (dock.y - heroPos.y) * e, s: heroPos.s + (dock.s - heroPos.s) * e, docked: goal === 1 };
+    const box = topEl?.getBoundingClientRect();
+    const ox = box?.left ?? 0;
+    const oy = box?.top ?? 0;
+    fly = { x: hp.x + (dock.x - hp.x) * e - ox, y: hp.y + (dock.y - hp.y) * e - oy, s: hp.s + (dock.s - hp.s) * e, docked: goal === 1 };
   }
   function frame(ts: number) {
     // Polo reloxo, non por fotogramas: a duración é a mesma aínda que o navegador vaia lento.
     const span = Math.abs(goal - b0) * FLIGHT_MS;
     blend = span ? b0 + (goal - b0) * Math.min(1, (ts - t0) / span) : goal;
     place();
-    raf = blend !== goal ? requestAnimationFrame(frame) : 0;
+    raf = blend !== goal || carrying() ? requestAnimationFrame(frame) : 0;
   }
   function measure() {
     queued = 0;
@@ -88,7 +109,7 @@
       b0 = blend;
       t0 = performance.now();
     }
-    if (blend !== goal && !raf) raf = requestAnimationFrame(frame);
+    if ((blend !== goal || carrying()) && !raf) raf = requestAnimationFrame(frame);
   }
   const schedule = () => {
     if (!queued) queued = requestAnimationFrame(measure);
@@ -104,11 +125,11 @@
 
 <a class="skip" href="#main" on:click|preventDefault={() => h1?.focus()}>{$t("Ir ao contido")}</a>
 
-<div class="fly" class:docked={fly.docked} class:shown={flyShown} style={`transform: translate(${fly.x}px, ${fly.y}px) scale(${fly.s})`}>
-  <Trasno size={160} />
-</div>
-
 <header class="top" bind:this={topEl}>
+  <!-- O trasno vive dentro da cabeceira (que é pegañenta): así, cando está nela, móvese con ela sen desfase aínda que a páxina rebote ou o scroll chegue ao pé. -->
+  <div class="fly" class:docked={fly.docked} class:shown={flyShown} style={`transform: translate(${fly.x}px, ${fly.y}px) scale(${fly.s})`}>
+    <Trasno size={160} />
+  </div>
   <div class="top-in">
     {#if tool}
       <a class="back" href={href("ferramentas")} aria-label={$t("Volver ás ferramentas")}><Icon name="back" size={24} /></a>
@@ -181,7 +202,7 @@
   .logo { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -6px; }
   /* O oco do trasno é sempre o mesmo: o texto da cabeceira non se move cando aparece ou desaparece. */
   /* O trasno viaxa: fixo sobre a páxina; segue o seu sitio grande ao facer scroll e voa á cabeceira (e volta) ao cambiar. */
-  .fly { position: fixed; left: 0; top: 0; z-index: 25; width: 160px; transform-origin: 0 0; will-change: transform; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .fly { position: absolute; left: 0; top: 0; z-index: 25; width: 160px; transform-origin: 0 0; will-change: transform; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
   .fly.shown { opacity: 1; }
   .fly:not(.docked) { pointer-events: auto; }
   /* Os controis da cabeceira (volver, GitHub, idioma, tema): mesma altura, mesmo marco, mesmo fondo. */
