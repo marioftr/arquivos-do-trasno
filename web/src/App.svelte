@@ -53,7 +53,7 @@
   let b0 = 1;
   let flyGoal = 1;
   let heroPos = { x: 0, y: 0, s: 1 };
-  const FLIGHT_MS = 520;
+  const FLIGHT_MS = 200;
   const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   function place() {
     if (!logoEl) return;
@@ -78,8 +78,8 @@
     if (!flyShown || !logoEl || !topEl) return;
     const top = topEl.getBoundingClientRect().bottom;
     const h = $heroEl?.getBoundingClientRect();
-    // Baixa á cabeceira cando máis da metade do sitio grande queda tapada; sobe en canto reaparece a metade.
-    goal = h && h.width > 0 && h.top + h.height * 0.5 > top + 8 ? 0 : 1;
+    // Baixa á cabeceira cando o sitio grande queda tapado un 30 %; sobe en canto deixa de estalo.
+    goal = h && h.width > 0 && h.top + h.height * 0.3 > top + 8 ? 0 : 1;
     if (!measured || (typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches)) blend = goal;
     place();
     measured = true;
