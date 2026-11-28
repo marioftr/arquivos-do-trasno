@@ -42,26 +42,53 @@
   let topEl: HTMLElement | undefined;
   let fly = { x: 0, y: 0, s: 0.2, docked: true };
   let flyShown = false;
-  let flying = false;
-  let measured = false;
-  let flyTimer: ReturnType<typeof setTimeout> | undefined;
   let queued = 0;
+  // O vo non usa transicións de CSS (reiniciaríanse en cada fotograma do scroll): `blend` vai de 0 (no seu sitio grande) a 1 (na cabeceira)
+  // e a posición sae de mesturar os dous extremos, que se len en directo. Así segue o sitio grande ao facer scroll e voa suave, sen tirones.
+  let blend = 1;
+  let goal = 1;
+  let measured = false;
+  let raf = 0;
+  let t0 = 0; // inicio do vo en curso e o valor de `blend` nese momento
+  let b0 = 1;
+  let flyGoal = 1;
+  let heroPos = { x: 0, y: 0, s: 1 };
+  const FLIGHT_MS = 520;
+  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  function place() {
+    if (!logoEl) return;
+    const slot = logoEl.getBoundingClientRect();
+    const dock = { x: slot.left + (slot.width - 32) / 2, y: slot.top + (slot.height - 32) / 2, s: 32 / 160 };
+    const h = $heroEl?.getBoundingClientRect();
+    if (h && h.width > 0) heroPos = { x: h.left, y: h.top, s: h.width / 160 };
+    else if (!measured) heroPos = dock;
+    const e = ease(blend);
+    fly = { x: heroPos.x + (dock.x - heroPos.x) * e, y: heroPos.y + (dock.y - heroPos.y) * e, s: heroPos.s + (dock.s - heroPos.s) * e, docked: goal === 1 };
+  }
+  function frame(ts: number) {
+    // Polo reloxo, non por fotogramas: a duración é a mesma aínda que o navegador vaia lento.
+    const span = Math.abs(goal - b0) * FLIGHT_MS;
+    blend = span ? b0 + (goal - b0) * Math.min(1, (ts - t0) / span) : goal;
+    place();
+    raf = blend !== goal ? requestAnimationFrame(frame) : 0;
+  }
   function measure() {
     queued = 0;
     flyShown = !tool && !!logoEl;
     if (!flyShown || !logoEl || !topEl) return;
-    const slot = logoEl.getBoundingClientRect();
     const top = topEl.getBoundingClientRect().bottom;
     const h = $heroEl?.getBoundingClientRect();
-    const hero = !!h && h.width > 0 && h.top > top + 4;
-    const next = hero ? { x: h!.left, y: h!.top, s: h!.width / 160, docked: false } : { x: slot.left + (slot.width - 32) / 2, y: slot.top + (slot.height - 32) / 2, s: 32 / 160, docked: true };
-    if (measured && next.docked !== fly.docked) {
-      flying = true;
-      clearTimeout(flyTimer);
-      flyTimer = setTimeout(() => (flying = false), 600);
-    }
+    // Baixa á cabeceira cando máis da metade do sitio grande queda tapada; sobe en canto reaparece a metade.
+    goal = h && h.width > 0 && h.top + h.height * 0.5 > top + 8 ? 0 : 1;
+    if (!measured || (typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches)) blend = goal;
+    place();
     measured = true;
-    fly = next;
+    if (goal !== flyGoal) {
+      flyGoal = goal;
+      b0 = blend;
+      t0 = performance.now();
+    }
+    if (blend !== goal && !raf) raf = requestAnimationFrame(frame);
   }
   const schedule = () => {
     if (!queued) queued = requestAnimationFrame(measure);
@@ -77,7 +104,7 @@
 
 <a class="skip" href="#main" on:click|preventDefault={() => h1?.focus()}>{$t("Ir ao contido")}</a>
 
-<div class="fly" class:flying class:docked={fly.docked} class:shown={flyShown} style={`transform: translate(${fly.x}px, ${fly.y}px) scale(${fly.s})`}>
+<div class="fly" class:docked={fly.docked} class:shown={flyShown} style={`transform: translate(${fly.x}px, ${fly.y}px) scale(${fly.s})`}>
   <Trasno size={160} />
 </div>
 
@@ -154,10 +181,9 @@
   .logo { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -6px; }
   /* O oco do trasno é sempre o mesmo: o texto da cabeceira non se move cando aparece ou desaparece. */
   /* O trasno viaxa: fixo sobre a páxina; segue o seu sitio grande ao facer scroll e voa á cabeceira (e volta) ao cambiar. */
-  .fly { position: fixed; left: 0; top: 0; z-index: 25; width: 160px; transform-origin: 0 0; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .fly { position: fixed; left: 0; top: 0; z-index: 25; width: 160px; transform-origin: 0 0; will-change: transform; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
   .fly.shown { opacity: 1; }
   .fly:not(.docked) { pointer-events: auto; }
-  .fly.flying { transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s; }
   /* Os controis da cabeceira (volver, GitHub, idioma, tema): mesma altura, mesmo marco, mesmo fondo. */
   .back, .round, select { flex: none; height: 44px; background: var(--bg-card); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
   .back, .round { display: grid; place-items: center; width: 44px; padding: 0; text-decoration: none; }
