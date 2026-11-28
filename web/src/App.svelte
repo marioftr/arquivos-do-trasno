@@ -136,7 +136,7 @@
     {:else}
       <a class="logo" href={href("")} aria-label={$t("Inicio")} bind:this={logoEl}></a>
     {/if}
-    <a class="brand" href={href("")}>{NAME}</a>
+    <a class="brand" href={href("")}><span class="long">{NAME}</span><span class="short">Trasno</span></a>
     <nav class="nav" aria-label={$t("Principal")}>
       {#each nav as n (n.id)}
         <a href={href(n.to)} aria-current={current === n.id ? "page" : undefined}>{n.label}</a>
@@ -199,6 +199,8 @@
   .top-in { max-width: var(--page-w); margin: 0 auto; min-height: 3.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left)); }
   .brand { flex: 1 1 0; color: var(--text); font-weight: var(--fw-strong); font-size: var(--fs-lg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; text-decoration: none; }
   .grow { flex: 1; }
+  /* En pantallas estreitas a marca é só «Trasno». */
+  .brand .long { display: none; }
   .logo { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -6px; }
   /* O oco do trasno é sempre o mesmo: o texto da cabeceira non se move cando aparece ou desaparece. */
   /* O trasno viaxa: fixo sobre a páxina; segue o seu sitio grande ao facer scroll e voa á cabeceira (e volta) ao cambiar. */
@@ -230,6 +232,8 @@
   .grow { display: none; }
   @media (min-width: 720px) {
     .brand { flex: none; }
+    .brand .long { display: inline; }
+    .brand .short { display: none; }
     .grow { display: block; }
     .nav { order: 0; flex: 0 1 auto; padding: 0 0 0 0.75rem; }
     .nav a { flex: none; padding: 0 0.9rem; }

@@ -50,7 +50,7 @@
         <a class="btn sm" href={msi.url} rel="noopener noreferrer"><Icon name="download" size={16} />{$t("Paquete MSI · {size}", { size: formatBytes(msi.size) })}</a>
       {/if}
     </div>
-    <p class="small">{$t("Windows 10 e 11. A app actualízase soa; podes apagalo en Axustes.")}</p>
+    <p class="small">{$t("Windows 10 e 11")}</p>
   {:else if failed}
     <p role="status">{$t("Non se puido consultar GitHub agora. Podes ver as versións na súa páxina.")}</p>
     <a class="btn primary" href={LATEST_URL} rel="noopener noreferrer"><GitHubMark size={20} />{$t("Ver a última versión en GitHub")}</a>
@@ -81,10 +81,11 @@
   h1 { margin: 0 0 var(--sp-2); font-size: var(--fs-h1); line-height: 1.15; outline: none; font-weight: var(--fw-strong); letter-spacing: var(--tracking-heading); }
   .lead { margin: 0; color: var(--text-muted); max-width: 36rem; }
   .note { margin: 0 0 var(--sp-5); padding-left: var(--sp-4); border-left: 3px solid var(--accent-pdf); }
-  .block { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); margin-bottom: var(--sp-4); padding: var(--sp-5); background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); }
+  /* O panel non pasa do ancho do texto: así non quedan ocos á dereita. */
+  .block { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); max-width: 46rem; margin-bottom: var(--sp-4); padding: var(--sp-5); background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); }
   .block:first-of-type { border-color: var(--accent); }
   h2 { margin: 0; font-size: var(--fs-h3); font-weight: var(--fw-strong); }
-  .block p { margin: 0; max-width: 40rem; }
+  .block p { margin: 0; }
   .ver { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem var(--sp-4); }
   .ver strong { font-size: var(--fs-h1); line-height: 1.1; font-variant-numeric: tabular-nums; }
   .ver span { color: var(--text-muted); font-size: var(--fs-sm); }
