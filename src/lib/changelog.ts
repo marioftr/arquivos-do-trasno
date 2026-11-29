@@ -19,6 +19,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.2.6",
+    date: "2026-11-29",
+    title: {
+      gl: "Píxeles nítidos no visor",
+      es: "Píxeles nítidos en el visor",
+      en: "Sharp pixels in the viewer",
+    },
+    changes: [
+      { kind: "new", gl: "O visor de imaxes ten un botón «Píxeles»: ao ampliar, cada píxel vese como un cadrado nítido (útil en pixel art).", es: "El visor de imágenes tiene un botón «Píxeles»: al ampliar, cada píxel se ve como un cuadrado nítido (útil en pixel art).", en: "The image viewer has a “Pixels” button: when zoomed in, each pixel shows as a sharp square (handy for pixel art)." },
+      { kind: "better", gl: "O menú do clic dereito do Explorador queda sempre ligado á copia instalada da app.", es: "El menú del clic derecho del Explorador queda siempre ligado a la copia instalada de la app.", en: "The Explorer right-click menu always stays tied to the installed copy of the app." },
+    ],
+  },
+  {
     version: "0.2.5",
     date: "2026-11-28",
     title: {
