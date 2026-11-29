@@ -288,6 +288,20 @@ fn exe() -> Result<String, String> {
     std::env::current_exe().map(|p| p.to_string_lossy().to_string()).map_err(|e| e.to_string())
 }
 
+/// O menú do Explorador só o xestiona a copia oficial: a instalada (`%LOCALAPPDATA%` ou
+/// `Program Files`, en «Arquivos do Trasno»). Así as copias de desenvolvemento (`target\debug`,
+/// ramas, etc.) nin o instalan, nin o quitan, nin o roubaban á instalada.
+fn is_official_exe(exe: &str, roots: &[String]) -> bool {
+    let exe = exe.to_lowercase().replace('/', "\\");
+    roots.iter().any(|r| exe.starts_with(&format!("{}\\arquivos do trasno\\", r.to_lowercase().trim_end_matches('\\'))))
+}
+
+#[cfg(windows)]
+fn is_official() -> bool {
+    let roots: Vec<String> = ["LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"].iter().filter_map(|v| std::env::var(v).ok()).collect();
+    exe().is_ok_and(|e| is_official_exe(&e, &roots))
+}
+
 #[tauri::command]
 pub fn explorer_install(labels: HashMap<String, String>) -> Result<(), String> {
     #[cfg(not(windows))]
@@ -297,6 +311,9 @@ pub fn explorer_install(labels: HashMap<String, String>) -> Result<(), String> {
     }
     #[cfg(windows)]
     {
+        if !is_official() {
+            return Err("O menú do Explorador só o xestiona a copia instalada da app.".into());
+        }
         // Primeiro quítase o que houbese (versións anteriores do menú) para non deixar entradas soltas.
         explorer_uninstall()?;
         import_reg(&build_install_reg(&exe()?, &Labels(labels)))
@@ -311,6 +328,9 @@ pub fn explorer_uninstall() -> Result<(), String> {
     }
     #[cfg(windows)]
     {
+        if !is_official() {
+            return Err("O menú do Explorador só o xestiona a copia instalada da app.".into());
+        }
         let mut reg = String::from("Windows Registry Editor Version 5.00\r\n\r\n");
         for (ext, _) in sources() {
             reg += &format!("[-HKEY_CURRENT_USER\\{ROOT}\\.{ext}\\shell\\{KEY}]\r\n\r\n");
@@ -328,6 +348,10 @@ pub fn explorer_status() -> serde_json::Value {
     }
     #[cfg(windows)]
     {
+        // Nas copias non instaladas a sección nin aparece.
+        if !is_official() {
+            return serde_json::json!({ "available": false, "installed": false, "current": false, "complete": false });
+        }
         let key = format!("HKCU\\{ROOT}\\.png\\shell\\{KEY}\\shell\\00_open\\command");
         let out = run_reg(&["query", &key, "/ve"]).ok();
         let text = out.as_ref().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).to_string());
@@ -609,6 +633,15 @@ mod tests {
         for e in aceptadas {
             assert!(rexistradas.contains(e), ".{e} non ten entrada no menú do Explorador");
         }
+    }
+
+    #[test]
+    fn so_a_copia_instalada_xestiona_o_menu() {
+        let roots = vec![r"C:\Users\ana\AppData\Local".to_string(), r"C:\Program Files".to_string()];
+        assert!(is_official_exe(r"C:\Users\ana\AppData\Local\Arquivos do Trasno\trasno.exe", &roots));
+        assert!(is_official_exe(r"c:\program files\arquivos do trasno\trasno.exe", &roots));
+        assert!(!is_official_exe(r"C:\Users\ana\Proxectos\git\arquivos-do-trasno\target\debug\trasno.exe", &roots));
+        assert!(!is_official_exe(r"C:\Users\ana\AppData\Local\Arquivos do Trasno copia\trasno.exe", &roots));
     }
 
     #[test]

@@ -32,13 +32,12 @@ export async function installExplorerMenu(): Promise<void> {
 const STAMP = "arquivos-do-trasno.menu-explorador";
 const stampNow = async () => `${await getVersion().catch(() => "")}|${get(lang)}`;
 
-/** Se hai entradas desta copia da app, ponas ao día ao cambiar a versión ou o idioma (e se falta algún tipo de ficheiro). Nunca toca as dunha copia distinta. */
+/** Só a copia instalada xestiona o menú (as demais din `available: false`). Se hai entradas, ponas ao día ao cambiar a versión ou o idioma, e se apuntaban a outra copia, volven a esta. */
 export async function keepMenuFresh(): Promise<void> {
   try {
     const s = await engine.explorerStatus();
-    if (!s.installed || !s.current) return;
-    const stamp = await stampNow();
-    if (s.complete && localStorage.getItem(STAMP) === stamp) return;
+    if (!s.available || !s.installed) return;
+    if (s.current && s.complete && localStorage.getItem(STAMP) === (await stampNow())) return;
     await installExplorerMenu();
   } catch {
     // sen menú que axustar (outro sistema) ou sen almacenamento: nada que facer

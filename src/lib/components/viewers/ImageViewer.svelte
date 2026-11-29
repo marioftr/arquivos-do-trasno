@@ -50,8 +50,26 @@
   $: sc = eff;
   $: shown = Math.round(eff * 100);
   // `clip-path` recorta o desenfoque aos límites da imaxe (sen el, o borrón sae cara a fóra).
+  // Píxeles nítidos (pixel art): ao ampliar, cada píxel vese como un cadrado en vez de difuminarse. Lémbrase entre sesións.
+  const PIXELS_KEY = "arquivos-do-trasno.visor-pixeles";
+  let pixels = (() => {
+    try {
+      return localStorage.getItem(PIXELS_KEY) === "1";
+    } catch {
+      return false;
+    }
+  })();
+  function togglePixels() {
+    pixels = !pixels;
+    try {
+      localStorage.setItem(PIXELS_KEY, pixels ? "1" : "0");
+    } catch {
+      // ignorar
+    }
+  }
+  $: crisp = pixels && eff > 1 ? "image-rendering:pixelated;" : "";
   $: filt = e ? `filter: brightness(${1 + e.brightness / 100}) contrast(${1 + e.contrast / 100}) grayscale(${e.grayscale ? 1 : 0}) invert(${e.invert ? 1 : 0}) blur(${e.blur}px); clip-path: inset(0);` : "";
-  $: imgStyle = `width:${nw * eff}px;height:${nh * eff}px;transform:translate(-50%,-50%) scale(${e?.flipH ? -1 : 1}, ${e?.flipV ? -1 : 1}) rotate(${rot}deg);${filt}`;
+  $: imgStyle = `${crisp}width:${nw * eff}px;height:${nh * eff}px;transform:translate(-50%,-50%) scale(${e?.flipH ? -1 : 1}, ${e?.flipV ? -1 : 1}) rotate(${rot}deg);${filt}`;
 
   let triedPreview = false;
   let converted = false; // o que se ve é un PNG temporal que fixo o trasno, non o ficheiro orixinal
@@ -340,7 +358,7 @@
         <div class="canvas">
           <div class="view" bind:this={viewEl} style={(nw ? `width:${vw}px;height:${vh}px` : "width:1px;height:1px") + ($backdrop ? `;background:${$backdrop}` : "")}>
             <img bind:this={imgEl} src={url} alt={file.name} style={nw ? imgStyle + ($cutoutView ? ";opacity:0" : "") : "opacity:0"} on:error={onError} on:load={loaded} draggable="false" />
-            {#if $cutoutView && nw}<img class="cut" src={$cutoutView} alt="" style={`width:${nw * eff}px;height:${nh * eff}px;transform:translate(-50%,-50%) scale(${e?.flipH ? -1 : 1}, ${e?.flipV ? -1 : 1}) rotate(${rot}deg)`} draggable="false" />{/if}
+            {#if $cutoutView && nw}<img class="cut" src={$cutoutView} alt="" style={`${crisp}width:${nw * eff}px;height:${nh * eff}px;transform:translate(-50%,-50%) scale(${e?.flipH ? -1 : 1}, ${e?.flipV ? -1 : 1}) rotate(${rot}deg)`} draggable="false" />{/if}
           </div>
         </div>
         {#if ocrOn && $ocrShown && box.w}
@@ -393,6 +411,7 @@
   <div class="bar" class:tinybar={tiny} bind:clientWidth={barW}>
     <button class="btn" class:on={fit} on:click={() => (fit = true)}>{$t("Axustar")}</button>
     <button class="btn" class:on={!fit && zoom === 100} on:click={() => zoomAt(100, stage.clientWidth / 2, stage.clientHeight / 2)}>100%</button>
+    <button class="btn" class:on={pixels} aria-pressed={pixels} title={$t("Cadrados nítidos ao ampliar")} on:click={togglePixels}>{$t("Píxeles")}</button>
     {#if !tiny}
       <ZoomRuler value={shown} onChange={(z) => zoomAt(z, stage.clientWidth / 2, stage.clientHeight / 2)} label={$t("Ampliación")} />
       <span class="muted pct">{shown} %</span>

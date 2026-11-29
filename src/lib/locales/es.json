@@ -1339,6 +1339,8 @@
   "Pechar a aplicación?": "¿Cerrar la aplicación?",
   "Pechar igualmente": "Cerrar igualmente",
   "Ampliación": "Ampliación",
+  "Píxeles": "Píxeles",
+  "Cadrados nítidos ao ampliar": "Cuadrados nítidos al ampliar",
   "Este texto parece estar en {lang}, pero o lin como {cur}. Queres que o lea de novo en {lang}?": "Este texto parece estar en {lang}, pero lo leí como {cur}. ¿Quieres que lo lea de nuevo en {lang}?",
   "Este texto parece estar en {lang}. Queres que descargue o paquete de idioma (uns {size}) e o lea de novo?": "Este texto parece estar en {lang}. ¿Quieres que descargue el paquete de idioma (unos {size}) y lo lea de nuevo?",
   "Ler en {lang}": "Leer en {lang}",

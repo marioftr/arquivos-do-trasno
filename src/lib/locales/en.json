@@ -1339,6 +1339,8 @@
   "Pechar a aplicación?": "Close the application?",
   "Pechar igualmente": "Close anyway",
   "Ampliación": "Zoom",
+  "Píxeles": "Pixels",
+  "Cadrados nítidos ao ampliar": "Sharp squares when zoomed in",
   "Este texto parece estar en {lang}, pero o lin como {cur}. Queres que o lea de novo en {lang}?": "This text looks like it is in {lang}, but I read it as {cur}. Do you want me to read it again in {lang}?",
   "Este texto parece estar en {lang}. Queres que descargue o paquete de idioma (uns {size}) e o lea de novo?": "This text looks like it is in {lang}. Do you want me to download the language pack (about {size}) and read it again?",
   "Ler en {lang}": "Read in {lang}",

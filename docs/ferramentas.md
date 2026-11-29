@@ -74,8 +74,8 @@ Varios PDF xuntos: Unir.
 - **Titorial**: na primeira execución sae unha benvida co trasno en grande; se a persoa quere, seguen nove pasos sobre unha copia da xanela real (lista de ficheiros, visor, columna de ferramentas, botón verde, barra de progreso, menú do trasno e buscador). Antes da xanela de extensións. Repítese desde Axustes → Xeral ou no buscador (Ctrl+K).
 - **Actualizacións automáticas**: ao abrir, a app busca unha versión nova en GitHub, descárgaa e instálaa soa cando non hai ningún proceso en marcha (o instalador reinicia a app). Axustes → Xeral e Novidades → Actualizacións teñen o interruptor «Actualizar automaticamente» (acendido por defecto): apagado, non busca nada. Non hai botón manual.
 - Buscador de accións (Ctrl+K), atallos de teclado configurables, procesos e historial, Novidades, tema claro e escuro.
-- Menú do clic dereito no Explorador de Windows: converter, comprimir, redimensionar e xirar sen abrir a app. Ponse ao día soo con cada versión e cada cambio de idioma (só se as entradas son desta copia da app); Axustes → Xeral permite instalalo ou quitalo.
-- Visores propios: imaxe, PDF, audio e vídeo (con pistas), 3D, texto e Office.
+- Menú do clic dereito no Explorador de Windows: converter, comprimir, redimensionar e xirar sen abrir a app. Só o xestiona a copia instalada (as de desenvolvemento nin o mostran): ponse ao día soo con cada versión e cada cambio de idioma, e se apuntaba a outra copia, volve á instalada; Axustes → Xeral permite instalalo ou quitalo.
+- Visores propios: imaxe (co botón «Píxeles» para ver cadrados nítidos ao ampliar, útil en pixel art), PDF, audio e vídeo (con pistas), 3D, texto e Office.
 
 ## Extensións opcionais
 
