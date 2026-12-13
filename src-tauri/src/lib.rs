@@ -141,6 +141,7 @@ pub fn run() {
             commands::make_subtitles,
             commands::write_bytes,
             commands::compress_image,
+            commands::compress_image_preview,
             commands::resize_image,
             commands::resize_preview,
             commands::stitch_images,

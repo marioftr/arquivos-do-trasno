@@ -2700,5 +2700,6 @@
   "Converter a {fmt}": "Convert to {fmt}",
   "Comprimir co perfil «{name}»": "Compress with the “{name}” profile",
   "Quedar só co son ({fmt})": "Keep only the sound ({fmt})",
-  "Quedar só co son": "Keep only the sound"
+  "Quedar só co son": "Keep only the sound",
+  "Comparar": "Compare"
 }

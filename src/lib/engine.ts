@@ -495,6 +495,10 @@ export async function sliceImage(input: string, dir: string, stem: string, ext: 
   return call("slice_image", { input, dir, stem, ext, options });
 }
 
+/** Copia temporal do resultado de comprimir (para velo no visor) e o seu peso. */
+export const compressImagePreview = (path: string, seq: number, o: { quality?: number; maxSide?: number }): Promise<[string, number]> =>
+  call("compress_image_preview", { path, seq, quality: o.quality ?? null, maxSide: o.maxSide ?? null });
+
 export async function estimateImage(input: string, ext: string, quality: number, maxSide?: number, background?: [number, number, number]): Promise<number> {
   return call("estimate_image", { input, ext, quality, maxSide: maxSide ?? null, background: background ?? null });
 }

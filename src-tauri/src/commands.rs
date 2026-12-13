@@ -1037,6 +1037,34 @@ pub async fn compress_image(
     .await
 }
 
+/// Vista previa da compresión de unha imaxe: o resultado co formato do orixinal nunha copia temporal (`seq` fai o nome distinto
+/// para que o visor non a garde en caché). Devolve o camiño e o peso.
+#[tauri::command]
+pub async fn compress_image_preview(path: String, seq: u32, quality: Option<u8>, max_side: Option<u32>) -> Result<(String, u64), String> {
+    blocking_bg(move || {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        path.hash(&mut h);
+        let stem = format!("{:x}", h.finish());
+        let ext = std::path::Path::new(&path).extension().and_then(|e| e.to_str()).map(trasno_engine::compress::output_ext_for).unwrap_or_else(|| "jpg".into());
+        let dir = preview_dir();
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let out = dir.join(format!("{stem}-comprimido-{seq}.{ext}"));
+        let o = trasno_engine::compress::ImageCompress { quality, max_side, ..Default::default() };
+        let r = trasno_engine::compress::compress_image(&PathBuf::from(&path), &out, true, &o).map_err(to_err)?;
+        if let Ok(rd) = std::fs::read_dir(&dir) {
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if name.starts_with(&format!("{stem}-comprimido-")) && e.path() != out {
+                    let _ = std::fs::remove_file(e.path());
+                }
+            }
+        }
+        Ok((out.to_string_lossy().to_string(), r.bytes_written))
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn resize_image(
     input: String,

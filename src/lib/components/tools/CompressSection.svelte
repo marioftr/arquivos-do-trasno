@@ -7,7 +7,8 @@
   import { join } from "@tauri-apps/api/path";
   import * as engine from "../../engine";
   import { claim } from "../../claim";
-  import { videoDar, type FileEntry } from "../../files";
+  import { videoDar, viewUrl, type FileEntry } from "../../files";
+  import { cutoutView } from "../../transparency";
   import { fileNameOf, formatBytes, withExtension, TRASNO, fallo, sameFormat, cannotSaveNotice, noCompressionNotice, animatedNotice, readOnlyLabel } from "../../formats";
   import LockNote from "../ui/LockNote.svelte";
   import { t, tr } from "../../i18n";
@@ -202,12 +203,43 @@
     }
   }
 
+  // Vista previa no visor: o resultado de comprimir (nos formatos que o visor sabe amosar). «Ver orixinal» e «Comparar» miran o antes.
+  const PREVIEWABLE = ["jpg", "jpeg", "png", "webp", "avif"];
+  let original = false;
+  let ready: string | null = null;
+  let seq = 0;
+  $: canPreview = isImage && !multi && !allBlocked && PREVIEWABLE.includes(first.ext.toLowerCase());
+  $: if (!canPreview || v.mode !== "quality") ready = null;
+  $: cutoutView.set(original ? null : ready);
+  onDestroy(() => {
+    clearTimeout(timer);
+    cutoutView.set(null);
+    if (canPreview) void engine.forgetPreviews(first.path).catch(() => {});
+  });
+  function hold(e: PointerEvent) {
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // sen captura: vale igualmente ata soltar ou saír do botón
+    }
+    original = true;
+  }
+
   let timer: ReturnType<typeof setTimeout>;
   function scheduleImageEstimate(key: string) {
     clearTimeout(timer);
     timer = setTimeout(async () => {
       try {
-        const bytes = await engine.estimateImage(first.path, first.ext.toLowerCase(), isPngExt(first.ext) ? v.pngQuality : v.quality, v.maxSide || undefined);
+        const q = isPngExt(first.ext) ? v.pngQuality : v.quality;
+        if (canPreview) {
+          const [path, bytes] = await engine.compressImagePreview(first.path, ++seq, { quality: q, maxSide: v.maxSide || undefined });
+          if (key !== paramsKey) return;
+          estimate = bytes;
+          const url = await viewUrl(path);
+          if (key === paramsKey) ready = url;
+          return;
+        }
+        const bytes = await engine.estimateImage(first.path, first.ext.toLowerCase(), q, v.maxSide || undefined);
         if (key === paramsKey) estimate = bytes;
       } catch {
         estimate = null;
@@ -442,6 +474,19 @@
       {:else if estimate !== null}
         <span class="est-main">≈ {formatBytes(estimate)}</span>
         <span class="muted">{$t("orixinal {orig}, {pct}", { orig: formatBytes(first.size ?? 0), pct: pct(first.size ?? 0, estimate) })}</span>
+        {#if isImage && ready}
+          <button
+            class="btn"
+            class:on={original}
+            on:pointerdown={hold}
+            on:pointerup={() => (original = false)}
+            on:pointercancel={() => (original = false)}
+            on:lostpointercapture={() => (original = false)}
+            on:keydown={(e) => (e.key === " " || e.key === "Enter") && ((original = true), e.preventDefault())}
+            on:keyup={() => (original = false)}
+            on:blur={() => (original = false)}
+          >{$t("Ver orixinal")}</button>
+        {/if}
         {#if !isImage}
           <span class="muted tiny">{$t("Estimación por mostra: pode variar un pouco.")}</span>
           <button class="btn ghost" on:click={estimateVideo} disabled={estimating || $busy}>{estimating ? $t("Estimando…") : $t("Estimar de novo")}</button>

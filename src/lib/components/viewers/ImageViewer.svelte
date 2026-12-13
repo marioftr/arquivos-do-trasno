@@ -67,6 +67,37 @@
       // ignorar
     }
   }
+  // Comparar: o orixinal á esquerda e o resultado (Restaurar, Comprimir, Quitar fondo) á dereita, cun divisor que se arrastra.
+  // Só sen xiros nin espellos: coa imaxe virada o corte non caería onde se ve.
+  let compare = false;
+  let split = 50;
+  let dragSplit = false;
+  $: comparing = compare && !!$cutoutView && !!nw && rot % 360 === 0 && !e?.flipH && !e?.flipV;
+  function splitDown(ev: PointerEvent) {
+    ev.stopPropagation();
+    try {
+      (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
+    } catch {
+      // sen captura: segue mentres o rato estea enriba
+    }
+    dragSplit = true;
+    splitMove(ev);
+  }
+  function splitMove(ev: PointerEvent) {
+    if (!dragSplit || !viewEl) return;
+    const r = viewEl.getBoundingClientRect();
+    if (r.width) split = Math.max(0, Math.min(100, ((ev.clientX - r.left) / r.width) * 100));
+  }
+  function splitKey(ev: KeyboardEvent) {
+    const d = ev.shiftKey ? 10 : 2;
+    if (ev.key === "ArrowLeft") split = Math.max(0, split - d);
+    else if (ev.key === "ArrowRight") split = Math.min(100, split + d);
+    else if (ev.key === "Home") split = 0;
+    else if (ev.key === "End") split = 100;
+    else return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
   $: crisp = pixels && eff > 1 ? "image-rendering:pixelated;" : "";
   $: filt = e ? `filter: brightness(${1 + e.brightness / 100}) contrast(${1 + e.contrast / 100}) grayscale(${e.grayscale ? 1 : 0}) invert(${e.invert ? 1 : 0}) blur(${e.blur}px); clip-path: inset(0);` : "";
   $: imgStyle = `${crisp}width:${nw * eff}px;height:${nh * eff}px;transform:translate(-50%,-50%) scale(${e?.flipH ? -1 : 1}, ${e?.flipV ? -1 : 1}) rotate(${rot}deg);${filt}`;
@@ -357,8 +388,27 @@
       {:else if url}
         <div class="canvas">
           <div class="view" bind:this={viewEl} style={(nw ? `width:${vw}px;height:${vh}px` : "width:1px;height:1px") + ($backdrop ? `;background:${$backdrop}` : "")}>
-            <img bind:this={imgEl} src={url} alt={file.name} style={nw ? imgStyle + ($cutoutView ? ";opacity:0" : "") : "opacity:0"} on:error={onError} on:load={loaded} draggable="false" />
-            {#if $cutoutView && nw}<img class="cut" src={$cutoutView} alt="" style={`${crisp}width:${nw * eff}px;height:${nh * eff}px;transform:translate(-50%,-50%) scale(${e?.flipH ? -1 : 1}, ${e?.flipV ? -1 : 1}) rotate(${rot}deg)`} draggable="false" />{/if}
+            <img bind:this={imgEl} src={url} alt={file.name} style={nw ? imgStyle + ($cutoutView && !comparing ? ";opacity:0" : "") : "opacity:0"} on:error={onError} on:load={loaded} draggable="false" />
+            {#if $cutoutView && nw}<img class="cut" src={$cutoutView} alt="" style={`${crisp}width:${nw * eff}px;height:${nh * eff}px;transform:translate(-50%,-50%) scale(${e?.flipH ? -1 : 1}, ${e?.flipV ? -1 : 1}) rotate(${rot}deg)${comparing ? `;clip-path:inset(0 0 0 ${split}%)` : ""}`} draggable="false" />{/if}
+            {#if comparing}
+              <span class="tag l">{$t("Orixinal")}</span>
+              <span class="tag r">{$t("Resultado")}</span>
+              <div
+                class="split"
+                style={`left:${split}%`}
+                role="slider"
+                tabindex="0"
+                aria-label={$t("Comparar")}
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow={Math.round(split)}
+                on:pointerdown={splitDown}
+                on:pointermove={splitMove}
+                on:pointerup={() => (dragSplit = false)}
+                on:pointercancel={() => (dragSplit = false)}
+                on:keydown={splitKey}
+              ><span class="grip"></span></div>
+            {/if}
           </div>
         </div>
         {#if ocrOn && $ocrShown && box.w}
@@ -412,6 +462,9 @@
     <button class="btn" class:on={fit} on:click={() => (fit = true)}>{$t("Axustar")}</button>
     <button class="btn" class:on={!fit && zoom === 100} on:click={() => zoomAt(100, stage.clientWidth / 2, stage.clientHeight / 2)}>100%</button>
     <button class="btn" class:on={pixels} aria-pressed={pixels} title={$t("Cadrados nítidos ao ampliar")} on:click={togglePixels}>{$t("Píxeles")}</button>
+    {#if $cutoutView}
+      <button class="btn" class:on={compare} aria-pressed={compare} on:click={() => (compare = !compare)}>{$t("Comparar")}</button>
+    {/if}
     {#if !tiny}
       <ZoomRuler value={shown} onChange={(z) => zoomAt(z, stage.clientWidth / 2, stage.clientHeight / 2)} label={$t("Ampliación")} />
       <span class="muted pct">{shown} %</span>
@@ -433,6 +486,13 @@
   .canvas { box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 26px; min-width: 100%; min-height: 100%; width: max-content; height: max-content; }
   .view { position: relative; flex: none; }
   .cut { pointer-events: none; }
+  .split { position: absolute; top: 0; bottom: 0; width: 24px; margin-left: -12px; display: flex; justify-content: center; cursor: ew-resize; touch-action: none; z-index: 3; }
+  .split::before { content: ""; width: 2px; background: var(--accent); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45); }
+  .split:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .grip { position: absolute; top: 50%; width: 18px; height: 38px; margin-top: -19px; border-radius: var(--radius-sm); background: var(--accent); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45); }
+  .tag { position: absolute; top: 6px; z-index: 3; padding: 2px 6px; border-radius: 3px; background: rgb(0 0 0 / 0.65); color: #fff; font-size: var(--fs-xs); pointer-events: none; }
+  .tag.l { left: 6px; }
+  .tag.r { right: 6px; }
   img { position: absolute; left: 50%; top: 50%; max-width: none; display: block; user-select: none; transform-origin: center; }
   .stage.pan { cursor: grab; }
   .stage.panning { cursor: grabbing; }
