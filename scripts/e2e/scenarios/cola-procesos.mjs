@@ -1,7 +1,7 @@
 // Cola de traballos: un só traballo da app corre á vez e os demais agardan, reordénanse, quítanse e os que fallan ou se cancelan reinténtanse.
 import fs from "node:fs";
 
-const outs = (app) => fs.readdirSync(app.media).filter((f) => /-comprimido.*\.mp4$/.test(f)).sort();
+const outs = (app) => fs.readdirSync(app.media).filter((f) => /^(larga|curta-[bd])-comprimido.*\.mp4$/.test(f)).sort();
 const rows = (app) => app.ev(`[...document.querySelectorAll('.qrow')].map(r=>r.querySelector('.qt')?.firstChild?.textContent?.trim()+'|'+(r.querySelector('.qs')?.textContent||''))`);
 const press = async (app, rowTitle, label) => {
   const r = await app.ev(`(()=>{const row=[...document.querySelectorAll('.qrow')].find(x=>x.querySelector('.qt')?.firstChild?.textContent?.trim()===${JSON.stringify(rowTitle)}); const b=row&&[...row.querySelectorAll('button')].find(x=>x.getAttribute('aria-label')===${JSON.stringify(label)}||x.textContent.trim()===${JSON.stringify(label)}); if(!b) return 'sen botón '+${JSON.stringify(label)}+' en '+${JSON.stringify(rowTitle)}; if(b.disabled) return 'desactivado'; b.click(); return 'ok'})()`);

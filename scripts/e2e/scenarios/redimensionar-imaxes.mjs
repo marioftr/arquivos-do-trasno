@@ -61,7 +61,8 @@ export default {
     await app.slider("Porcentaxe", 50);
     await app.waitFor(`/→ 450 × 70/.test(document.querySelector('.stack .results li')?.innerText||'')`, "50 % = 450 × 70");
     c.ok(!(await levelNames()), "co modo de porcentaxe non hai tamaños con nome");
-    await app.click("Píxeles");
+    await app.ev(`[...document.querySelectorAll('.stack [role=radio]')].find(b=>b.textContent.trim()==='Píxeles')?.click()`);
+    await app.sleep(350);
     // Sen manter a proporción é un tamaño exacto, e aí pregúntase que facer.
     c.ok(!(await app.panel()).includes("Recortar polo centro"), "coa proporción mantida non hai «Recortar / Estirar»");
     await app.toggle("Manter proporción");
