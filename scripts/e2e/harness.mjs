@@ -73,7 +73,7 @@ function unlinkTools(root) {
 export async function launch({ tessdata = false } = {}) {
   const exeSrc = path.join(repo, "target", "debug", "trasno.exe");
   if (!fs.existsSync(exeSrc)) throw new Error("Falta target/debug/trasno.exe: executa antes «cargo build -p trasno».");
-  const root = path.join(os.tmpdir(), "trasno-e2e");
+  const root = path.join(process.env.TRASNO_E2E_ROOT || os.tmpdir(), "trasno-e2e");
   unlinkTools(root);
   fs.rmSync(root, { recursive: true, force: true });
   for (const d of ["tmp", "lad", "wv", "media"]) fs.mkdirSync(path.join(root, d), { recursive: true });

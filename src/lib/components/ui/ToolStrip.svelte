@@ -34,7 +34,7 @@
     security: "lock",
     transcribe: "transcribe",
     cutout: "cutout",
-    flow: "layers",
+    flow: "flow",
   };
 
   let bar: HTMLDivElement;

@@ -60,6 +60,8 @@ let pending: Update | null = null;
 /** Busca unha versión nova e, se hai, descárgaa e instálaa soa (se o usuario non apagou a actualización automática). */
 export async function autoUpdate(): Promise<void> {
   if (!get(autoCheck)) return;
+  // Na copia de desenvolvemento (e nas probas e2e) nunca se instala soa: lanzaría o instalador sobre a copia real da app.
+  if (import.meta.env.DEV) return;
   await checkForUpdate();
   if (get(updState) === "found") await applyUpdate();
 }

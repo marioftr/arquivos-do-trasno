@@ -2711,5 +2711,18 @@
   "Traducir os subtítulos a": "Traducir los subtítulos a",
   "Despois de transcribir, traduce os subtítulos e gárdaos noutro ficheiro co idioma no nome. É automática: convén revisala.": "Tras transcribir, traduce los subtítulos y los guarda en otro archivo con el idioma en el nombre. Es automática: conviene revisarla.",
   "Non sei traducir desde {lang}: deixei só a transcrición.": "No sé traducir desde {lang}: dejé solo la transcripción.",
-  "A voz xa está en {lang}: non fai falta traducir.": "La voz ya está en {lang}: no hace falta traducir."
+  "A voz xa está en {lang}: non fai falta traducir.": "La voz ya está en {lang}: no hace falta traducir.",
+  "Como se comprime o vídeo. H.264 abre en todas partes; H.265 e AV1 pesan menos coa mesma calidade, pero non os len todos os aparellos.": "Cómo se comprime el vídeo. H.264 abre en todas partes; H.265 y AV1 pesan menos con la misma calidad, pero no todos los aparatos los leen.",
+  "Velocidade de compresión": "Velocidad de compresión",
+  "Canto máis lenta, máis tarda en comprimir e menos pesa o ficheiro coa mesma calidade.": "Cuanto más lenta, más tarda en comprimir y menos pesa el archivo con la misma calidad.",
+  "Codificar con": "Codificar con",
+  "Procesador: máis compacto e vale en todos os equipos. GPU: moito máis rápido, pero pesa algo máis coa mesma calidade.": "Procesador: más compacto y vale en todos los equipos. GPU: mucho más rápido, pero pesa algo más con la misma calidad.",
+  "Un fluxo son varios pasos que se aplican seguidos a cada ficheiro. Exemplo: redimensionar, comprimir e pasar a WebP. Gárdase só o resultado final.": "Un flujo son varios pasos que se aplican seguidos a cada archivo. Ejemplo: redimensionar, comprimir y pasar a WebP. Se guarda solo el resultado final.",
+  "Pasos, de arriba abaixo. O resultado de cada un pasa ao seguinte.": "Pasos, de arriba abajo. El resultado de cada uno pasa al siguiente.",
+  "Imaxes á vez": "Imágenes a la vez",
+  "Imaxes dun lote que se tratan á vez (tamén audio e documentos). Menos deixan o equipo libre; máis acaban antes. Automático: 3.": "Imágenes de un lote que se tratan a la vez (también audio y documentos). Menos dejan el equipo libre; más acaban antes. Automático: 3.",
+  "Vídeos á vez": "Vídeos a la vez",
+  "Vídeos dun lote que se codifican á vez. Cada un xa usa moitos núcleos: máis de un só serve se hai procesador de sobra. Automático: 1.": "Vídeos de un lote que se codifican a la vez. Cada uno ya usa muchos núcleos: más de uno solo sirve si sobra procesador. Automático: 1.",
+  "Mentres a app está aberta, cada ficheiro novo do cartafol pasa polos pasos dun fluxo e o resultado vai a «{out}». O que xa había non se toca.": "Mientras la app está abierta, cada archivo nuevo de la carpeta pasa por los pasos de un flujo y el resultado va a «{out}». Lo que ya había no se toca.",
+  "Primeiro crea un fluxo (varios pasos seguidos) na pestana Fluxo dunha imaxe ou dun vídeo.": "Primero crea un flujo (varios pasos seguidos) en la pestaña Flujo de una imagen o de un vídeo."
 }

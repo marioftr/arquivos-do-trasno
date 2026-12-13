@@ -133,6 +133,12 @@
   {:else if name === "search"}
     <circle cx="11" cy="11" r="6.5" />
     <line x1="16" y1="16" x2="21" y2="21" />
+  {:else if name === "flow"}
+    <circle cx="5" cy="12" r="2.5" />
+    <circle cx="12" cy="12" r="2.5" />
+    <circle cx="19" cy="12" r="2.5" />
+    <line x1="7.5" y1="12" x2="9.5" y2="12" />
+    <line x1="14.5" y1="12" x2="16.5" y2="12" />
   {:else if name === "layers"}
     <polygon points="12 2.5 22 8 12 13.5 2 8 12 2.5" />
     <polyline points="2 15 12 20.5 22 15" />

@@ -345,7 +345,7 @@
       }
     };
     // As imaxes van de tres en tres; o vídeo codifica de un en un (xa usa todos os núcleos).
-    await Promise.all(Array.from({ length: Math.min(workersFor(isImage ? 3 : 1), files.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(workersFor(isImage ? 3 : 1, !isImage), files.length) }, worker));
     const bad = results.filter((r) => r.state === "erro").length;
     job.say(!bad, bad
       ? tr("Vaites! {bad} de {total} {total:ficheiro|ficheiros} {bad:escapóuseme|escapáronseme}.", { bad, total: files.length })
@@ -439,22 +439,22 @@
         bind:value={$form.codec}
         options={codecOptions}
         def={form.defaults.codec}
-        hint={$t("H.264 abre en todas partes. H.265 e AV1 pesan menos coa mesma calidade, pero non os len todos os aparellos.")}
+        hint={$t("Como se comprime o vídeo. H.264 abre en todas partes; H.265 e AV1 pesan menos coa mesma calidade, pero non os len todos os aparellos.")}
       />
       <SelectField
-        label={$t("Velocidade")}
+        label={$t("Velocidade de compresión")}
         bind:value={$form.preset}
         options={speedOptions}
         def={form.defaults.preset}
-        hint={$t("Máis lenta: pesa menos coa mesma calidade.")}
+        hint={$t("Canto máis lenta, máis tarda en comprimir e menos pesa o ficheiro coa mesma calidade.")}
       />
       {#if encoderOptions.length > 1}
         <SelectField
-          label={$t("Codificador")}
+          label={$t("Codificar con")}
           bind:value={$form.encoder}
           options={encoderOptions}
           def={form.defaults.encoder}
-          hint={$t("A GPU codifica moito máis rápido, pero pesa algo máis coa mesma calidade.")}
+          hint={$t("Procesador: máis compacto e vale en todos os equipos. GPU: moito máis rápido, pero pesa algo máis coa mesma calidade.")}
         />
       {/if}
       {#if v.mode === "bitrate"}

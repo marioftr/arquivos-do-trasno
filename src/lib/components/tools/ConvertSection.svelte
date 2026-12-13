@@ -185,7 +185,7 @@
         results = results;
       }
     };
-    await Promise.all(Array.from({ length: Math.min(workersFor(MAX_CONCURRENT), selection.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(workersFor(MAX_CONCURRENT, category === "video"), selection.length) }, worker));
     const bad = results.filter((r) => r.state === "erro").length;
     job.say(!bad, bad
       ? tr("Vaites! {bad} de {total} {total:ficheiro|ficheiros} {bad:escapóuseme|escapáronseme}.", { bad, total: selection.length })

@@ -43,7 +43,7 @@ export default {
     c.ok(codecs[0] === "H.264", "H.264 sempre está", codecs.join("|"));
     c.ok(codecs.includes("H.265"), "H.265 está (FFmpeg completo)", codecs.join("|"));
     const hasGpu = (await app.ev(`window.__TAURI_INTERNALS__.invoke('video_encoders')`)).some((e) => e.encoder === "nvenc" || e.encoder === "qsv" || e.encoder === "amf");
-    const encs = await options(app, "Codificador");
+    const encs = await options(app, "Codificar con");
     c.ok(hasGpu ? encs.length > 1 && encs[0] === "Procesador" : encs.length === 0, hasGpu ? "co GPU, o selector de codificador amosa Procesador e a GPU" : "sen GPU non hai selector de codificador", encs.join("|"));
     const base = await app.panel();
     c.ok(!/Dúas pasadas/.test(base), "«Dúas pasadas» só aparece no modo por bitrate");
@@ -69,7 +69,7 @@ export default {
     if (hasGpu) {
       const gpu = (await app.ev(`window.__TAURI_INTERNALS__.invoke('video_encoders')`)).find((e) => e.codec === "h264" && e.encoder !== "cpu");
       if (gpu) {
-        await app.select("Codificador", gpu.encoder);
+        await app.select("Codificar con", gpu.encoder);
         await runAndWait(app, c, `H.264 con ${gpu.encoder}`, "h264");
         await app.click("Por bitrate");
         c.ok((await hasToggle(app, "Dúas pasadas")) === "off", "con GPU «Dúas pasadas» queda en gris");
@@ -78,31 +78,31 @@ export default {
         const noGpu265 = !(await app.ev(`window.__TAURI_INTERNALS__.invoke('video_encoders')`)).some((e) => e.codec === "h265" && e.encoder === gpu.encoder);
         if (noGpu265) {
           await app.select("Códec", "h265");
-          c.ok((await value(app, "Codificador")) === "cpu" || (await options(app, "Codificador")).length === 0, "se o códec novo non ten esa GPU, volve ao procesador");
+          c.ok((await value(app, "Codificar con")) === "cpu" || (await options(app, "Codificar con")).length === 0, "se o códec novo non ten esa GPU, volve ao procesador");
         }
         await app.select("Códec", "h264");
-        await app.select("Codificador", "cpu");
+        await app.select("Codificar con", "cpu");
       }
     }
 
     // ---- perfís gardados cos axustes novos
     await app.select("Códec", "h265");
-    await app.select("Velocidade", "fast");
+    await app.select("Velocidade de compresión", "fast");
     await app.click("Gardar estes axustes como perfil…");
     await app.ev(`(()=>{const i=document.querySelector('input.nameinp'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'Pequeno'); i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
     await app.click("Gardar");
     const saved = await app.ev(`JSON.parse(localStorage.getItem('arquivos-do-trasno.perfis')).find(p=>p.name==='Pequeno')?.v`);
     c.ok(saved && saved.codec === "h265" && saved.preset === "fast" && saved.encoder === "cpu", "o perfil gardado leva códec, velocidade e codificador", JSON.stringify(saved));
     await app.select("Perfil de saída", "universal");
-    c.ok((await value(app, "Códec")) === "h264" && (await value(app, "Velocidade")) === "slow", "Universal volve a H.264 e velocidade lenta");
+    c.ok((await value(app, "Códec")) === "h264" && (await value(app, "Velocidade de compresión")) === "slow", "Universal volve a H.264 e velocidade lenta");
     const id = await app.ev(`JSON.parse(localStorage.getItem('arquivos-do-trasno.perfis')).find(p=>p.name==='Pequeno').id`);
     await app.select("Perfil de saída", `user:${id}`);
-    c.ok((await value(app, "Códec")) === "h265" && (await value(app, "Velocidade")) === "fast", "o perfil gardado recupera H.265 e velocidade rápida");
+    c.ok((await value(app, "Códec")) === "h265" && (await value(app, "Velocidade de compresión")) === "fast", "o perfil gardado recupera H.265 e velocidade rápida");
     c.ok((await value(app, "Perfil de saída")) === `user:${id}`, "e queda elixido (non pasa a Personalizado)");
 
     // ---- un perfil de antes dos códecs segue sendo H.264 co procesador
     await app.select("Perfil de saída", "user:vella");
-    c.ok((await value(app, "Códec")) === "h264" && (await value(app, "Velocidade")) === "medium", "un perfil antigo é H.264 e velocidade equilibrada", `${await value(app, "Códec")} ${await value(app, "Velocidade")}`);
+    c.ok((await value(app, "Códec")) === "h264" && (await value(app, "Velocidade de compresión")) === "medium", "un perfil antigo é H.264 e velocidade equilibrada", `${await value(app, "Códec")} ${await value(app, "Velocidade de compresión")}`);
     c.ok((await value(app, "Perfil de saída")) === "user:vella", "e non cae en Personalizado");
   },
 };

@@ -108,12 +108,23 @@ function persistedText(key: string) {
 }
 export const outputFolder = persistedText("arquivos-do-trasno.output-folder");
 
-/** Ficheiros que se tratan á vez nun lote: «auto» deixa o que mellor vai a cada ferramenta (as imaxes de tres en tres, o vídeo de un en un). */
+/** Ficheiros que se tratan á vez nun lote, por separado para imaxes (e audio e documentos) e para vídeos: «auto» deixa o que mellor vai a cada ferramenta. */
 export const BATCH_PARALLEL = ["auto", "1", "2", "3", "4"] as const;
-export const batchParallel = persisted<(typeof BATCH_PARALLEL)[number]>("arquivos-do-trasno.lotes-a-vez", [...BATCH_PARALLEL], "auto");
-/** Cantos ficheiros de lote van á vez; `auto` é o que usa cada ferramenta se non se elixiu nada. */
-export const workersFor = (auto: number): number => {
-  const v = get(batchParallel);
+type Parallel = (typeof BATCH_PARALLEL)[number];
+// Quen xa escolleu un número na versión con axuste único consérvao nos dous.
+const oldBatch = ((): Parallel => {
+  try {
+    const v = localStorage.getItem("arquivos-do-trasno.lotes-a-vez");
+    return (BATCH_PARALLEL as readonly string[]).includes(v ?? "") ? (v as Parallel) : "auto";
+  } catch {
+    return "auto";
+  }
+})();
+export const batchImages = persisted<Parallel>("arquivos-do-trasno.lotes-imaxes", [...BATCH_PARALLEL], oldBatch);
+export const batchVideos = persisted<Parallel>("arquivos-do-trasno.lotes-videos", [...BATCH_PARALLEL], oldBatch);
+/** Cantos ficheiros de lote van á vez; `auto` é o que usa cada ferramenta se non se elixiu nada. Os vídeos teñen o seu propio axuste. */
+export const workersFor = (auto: number, video = false): number => {
+  const v = get(video ? batchVideos : batchImages);
   return v === "auto" ? auto : Number(v);
 };
 

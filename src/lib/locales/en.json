@@ -2711,5 +2711,18 @@
   "Traducir os subtítulos a": "Translate the subtitles to",
   "Despois de transcribir, traduce os subtítulos e gárdaos noutro ficheiro co idioma no nome. É automática: convén revisala.": "After transcribing, translates the subtitles and saves them in another file with the language in the name. It is automatic: worth reviewing.",
   "Non sei traducir desde {lang}: deixei só a transcrición.": "I can't translate from {lang}: I left only the transcript.",
-  "A voz xa está en {lang}: non fai falta traducir.": "The speech is already in {lang}: no need to translate."
+  "A voz xa está en {lang}: non fai falta traducir.": "The speech is already in {lang}: no need to translate.",
+  "Como se comprime o vídeo. H.264 abre en todas partes; H.265 e AV1 pesan menos coa mesma calidade, pero non os len todos os aparellos.": "How the video is compressed. H.264 plays everywhere; H.265 and AV1 are smaller at the same quality, but not every device plays them.",
+  "Velocidade de compresión": "Compression speed",
+  "Canto máis lenta, máis tarda en comprimir e menos pesa o ficheiro coa mesma calidade.": "The slower it is, the longer it takes to compress and the smaller the file at the same quality.",
+  "Codificar con": "Encode with",
+  "Procesador: máis compacto e vale en todos os equipos. GPU: moito máis rápido, pero pesa algo máis coa mesma calidade.": "CPU: more compact and works on every computer. GPU: much faster, but slightly larger at the same quality.",
+  "Un fluxo son varios pasos que se aplican seguidos a cada ficheiro. Exemplo: redimensionar, comprimir e pasar a WebP. Gárdase só o resultado final.": "A flow is several steps applied one after another to each file. Example: resize, compress and convert to WebP. Only the final result is saved.",
+  "Pasos, de arriba abaixo. O resultado de cada un pasa ao seguinte.": "Steps, top to bottom. The result of each one goes to the next.",
+  "Imaxes á vez": "Images at once",
+  "Imaxes dun lote que se tratan á vez (tamén audio e documentos). Menos deixan o equipo libre; máis acaban antes. Automático: 3.": "Images of a batch handled at once (also audio and documents). Fewer leave the computer free; more finish sooner. Automatic: 3.",
+  "Vídeos á vez": "Videos at once",
+  "Vídeos dun lote que se codifican á vez. Cada un xa usa moitos núcleos: máis de un só serve se hai procesador de sobra. Automático: 1.": "Videos of a batch encoded at once. Each one already uses many cores: more than one only helps with spare CPU. Automatic: 1.",
+  "Mentres a app está aberta, cada ficheiro novo do cartafol pasa polos pasos dun fluxo e o resultado vai a «{out}». O que xa había non se toca.": "While the app is open, each new file in the folder goes through the steps of a flow and the result goes to “{out}”. What was already there is left alone.",
+  "Primeiro crea un fluxo (varios pasos seguidos) na pestana Fluxo dunha imaxe ou dun vídeo.": "First create a flow (several steps in a row) in the Flow tab of an image or a video."
 }

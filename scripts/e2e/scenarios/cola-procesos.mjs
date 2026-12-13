@@ -82,7 +82,15 @@ export default {
     await app.ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`);
     await app.sleep(300);
     await app.radial("Axustes");
-    const seg = await app.ev(`[...document.querySelectorAll('[role=radiogroup]')].find(g=>g.getAttribute('aria-label')==='Ficheiros á vez')?.innerText.split(String.fromCharCode(10)).join('|')`);
-    c.ok(seg && /Automático/.test(seg) && /4/.test(seg), "Axustes → Xeral ten «Ficheiros á vez»", String(seg));
+    const grp = (name) => app.ev(`[...document.querySelectorAll('[role=radiogroup]')].find(g=>g.getAttribute('aria-label')===${JSON.stringify(name)})?.innerText.split(String.fromCharCode(10)).join('|')`);
+    for (const name of ["Imaxes á vez", "Vídeos á vez"]) {
+      const seg = await grp(name);
+      c.ok(seg && /Automático/.test(seg) && /4/.test(seg), `Axustes → Xeral ten «${name}»`, String(seg));
+    }
+    // Cada tipo ten o seu axuste, e o antigo (único) migra aos dous.
+    await app.ev(`[...document.querySelectorAll('[role=radiogroup]')].find(g=>g.getAttribute('aria-label')==='Vídeos á vez').querySelectorAll('[role=radio]')[2].click()`);
+    await app.sleep(300);
+    const st = await app.ev(`[localStorage.getItem('arquivos-do-trasno.lotes-imaxes'), localStorage.getItem('arquivos-do-trasno.lotes-videos')]`);
+    c.ok(st[0] === "auto" && st[1] === "2", "cambiar os vídeos non toca as imaxes", JSON.stringify(st));
   },
 };

@@ -122,7 +122,7 @@
             results = results;
           }
         };
-        await Promise.all(Array.from({ length: Math.min(workersFor(category === "imaxe" ? 3 : 1), files.length) }, worker));
+        await Promise.all(Array.from({ length: Math.min(workersFor(category === "imaxe" ? 3 : 1, category === "video"), files.length) }, worker));
         const bad = results.filter((r) => r.state === "erro").length;
         if (bad === files.length) throw new Error(results.find((r) => r.state === "erro")?.text ?? "");
         return bad
@@ -135,7 +135,7 @@
 </script>
 
 <div class="stack">
-  <PanelInfo text={$t("Pasa cada ficheiro por varios pasos seguidos e garda só o resultado final, con «-fluxo» no nome. Os fluxos gárdanse co seu nome.")} />
+  <PanelInfo text={$t("Un fluxo son varios pasos que se aplican seguidos a cada ficheiro. Exemplo: redimensionar, comprimir e pasar a WebP. Gárdase só o resultado final.")} />
 
   <div class="group">
     <SelectField
@@ -151,6 +151,7 @@
     </label>
   </div>
 
+  <p class="muted lead">{$t("Pasos, de arriba abaixo. O resultado de cada un pasa ao seguinte.")}</p>
   <ol class="steps">
     {#each steps as s, i (i + s.t)}
       <li class="step">
@@ -212,6 +213,7 @@
 </div>
 
 <style>
+  .lead { margin: 0; font-size: var(--fs-sm); }
   .nm { display: flex; flex-direction: column; gap: 0.2rem; }
   .lab { font-size: var(--fs-sm); color: var(--text-muted); }
   .nm input { height: var(--control-h); background: var(--bg-input); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 0.6rem; font: inherit; }

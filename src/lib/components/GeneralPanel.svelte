@@ -1,7 +1,7 @@
 <script lang="ts">
   import { open } from "@tauri-apps/plugin-dialog";
   import { t, lang, LANGS, type Lang } from "../i18n";
-  import { theme, outputMode, outputFolder, openHub, openTutorial, motionReduced, motionPref, uiScale, UI_SCALES, batchParallel, BATCH_PARALLEL, type Theme, type OutputMode } from "../settings";
+  import { theme, outputMode, outputFolder, openHub, openTutorial, motionReduced, motionPref, uiScale, UI_SCALES, batchImages, batchVideos, BATCH_PARALLEL, type Theme, type OutputMode } from "../settings";
   import { installExplorerMenu } from "../explorerMenu";
   import { autoCheck } from "../updates";
   import { fileNameOf } from "../formats";
@@ -101,9 +101,9 @@
   </section>
 
   <section>
-    <h3>{$t("Cartafol vixiado")}<InfoTip text={$t("Mentres a app está aberta, cada ficheiro novo do cartafol pasa polo fluxo e o resultado vai a «{out}». O que xa había non se toca.", { out: WATCH_OUT })} /></h3>
+    <h3>{$t("Cartafol vixiado")}<InfoTip text={$t("Mentres a app está aberta, cada ficheiro novo do cartafol pasa polos pasos dun fluxo e o resultado vai a «{out}». O que xa había non se toca.", { out: WATCH_OUT })} /></h3>
     {#if !$flows.length}
-      <p class="muted note">{$t("Primeiro garda un fluxo na pestana Fluxo dunha imaxe ou dun vídeo.")}</p>
+      <p class="muted note">{$t("Primeiro crea un fluxo (varios pasos seguidos) na pestana Fluxo dunha imaxe ou dun vídeo.")}</p>
     {:else}
       <button class="btn" on:click={chooseWatch}><Icon name="folder" size={14} /> {$watch.dir ? fileNameOf($watch.dir) : $t("Escoller cartafol…")}</button>
       <SelectField
@@ -119,10 +119,16 @@
   <section>
     <h3>{$t("Lotes")}</h3>
     <Segmented
-      label={$t("Ficheiros á vez")}
-      info={$t("Ficheiros que trata un lote á vez: menos deixan o equipo libre; máis acaban antes. Automático: imaxes de 3 en 3 e vídeo de un en un.")}
+      label={$t("Imaxes á vez")}
+      info={$t("Imaxes dun lote que se tratan á vez (tamén audio e documentos). Menos deixan o equipo libre; máis acaban antes. Automático: 3.")}
       options={BATCH_PARALLEL.map((v) => ({ value: v, label: v === "auto" ? $t("Automático") : v }))}
-      bind:value={$batchParallel}
+      bind:value={$batchImages}
+    />
+    <Segmented
+      label={$t("Vídeos á vez")}
+      info={$t("Vídeos dun lote que se codifican á vez. Cada un xa usa moitos núcleos: máis de un só serve se hai procesador de sobra. Automático: 1.")}
+      options={BATCH_PARALLEL.map((v) => ({ value: v, label: v === "auto" ? $t("Automático") : v }))}
+      bind:value={$batchVideos}
     />
   </section>
 
