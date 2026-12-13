@@ -64,9 +64,13 @@ export async function autoUpdate(): Promise<void> {
   if (get(updState) === "found") await applyUpdate();
 }
 
-/** Busca a petición do usuario (botón): vale aínda que a actualización automática estea apagada. */
+/** Busca a petición do usuario (botón): vale aínda que a actualización automática estea apagada. Só busca: instalar é cousa de quen preme «Descargar e instalar». */
 export async function updateNow(): Promise<void> {
   await checkForUpdate();
+}
+
+/** Descarga e instala a versión que atopou a busca. */
+export async function installUpdate(): Promise<void> {
   if (get(updState) === "found") await applyUpdate();
 }
 

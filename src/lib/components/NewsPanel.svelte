@@ -1,7 +1,7 @@
 <script lang="ts">
     import { t, lang } from "../i18n";
   import { CHANGELOG, type Kind } from "../changelog";
-  import { appVersion, autoCheck, updState, updFound, updError, updProgress, notesFor, updateNow } from "../updates";
+  import { appVersion, autoCheck, updState, updFound, updError, updProgress, notesFor, updateNow, installUpdate } from "../updates";
   import Toggle from "./ui/Toggle.svelte";
   import Icon from "./Icon.svelte";
 
@@ -48,6 +48,8 @@
         {/if}
         {#if $updState === "ready"}
           <p class="muted">{$t("Descargada. Instálase en canto non haxa nada en marcha.")}</p>
+        {:else if $updState === "found"}
+          <div class="act"><button class="btn primary" on:click={() => installUpdate()}>{$t("Descargar e instalar")}</button></div>
         {:else}
           <p class="muted">{$t("Descargando a versión nova…")}</p>
           <div class="bar"><div class="fill" style={`width:${Math.round($updProgress * 100)}%`}></div></div>
