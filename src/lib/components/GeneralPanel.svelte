@@ -7,6 +7,9 @@
   import { fileNameOf } from "../formats";
   import * as engine from "../engine";
   import { errText } from "../errors";
+  import { watch, WATCH_OUT } from "../watch";
+  import { flows } from "../flows";
+  import SelectField from "./ui/SelectField.svelte";
   import Segmented from "./ui/Segmented.svelte";
   import ThemePicker from "./ui/ThemePicker.svelte";
   import Toggle from "./ui/Toggle.svelte";
@@ -60,6 +63,12 @@
     }
   }
 
+  async function chooseWatch() {
+    const c = await open({ directory: true });
+    if (typeof c === "string") watch.update((w) => ({ ...w, dir: c }));
+  }
+  $: if ($watch.on && (!$watch.dir || !$flows.some((f) => f.id === $watch.flowId))) watch.update((w) => ({ ...w, on: false }));
+
   async function chooseFolder() {
     const c = await open({ directory: true });
     if (typeof c === "string") outputFolder.set(c);
@@ -88,6 +97,22 @@
     />
     {#if modeV === "folder"}
       <button class="btn" on:click={chooseFolder}><Icon name="folder" size={14} /> {$outputFolder ? fileNameOf($outputFolder) : $t("Escoller cartafol…")}</button>
+    {/if}
+  </section>
+
+  <section>
+    <h3>{$t("Cartafol vixiado")}<InfoTip text={$t("Mentres a app está aberta, cada ficheiro novo do cartafol pasa polo fluxo e o resultado vai a «{out}». O que xa había non se toca.", { out: WATCH_OUT })} /></h3>
+    {#if !$flows.length}
+      <p class="muted note">{$t("Primeiro garda un fluxo na pestana Fluxo dunha imaxe ou dun vídeo.")}</p>
+    {:else}
+      <button class="btn" on:click={chooseWatch}><Icon name="folder" size={14} /> {$watch.dir ? fileNameOf($watch.dir) : $t("Escoller cartafol…")}</button>
+      <SelectField
+        label={$t("Fluxo")}
+        value={$watch.flowId}
+        on:change={(e) => watch.update((w) => ({ ...w, flowId: String(e.detail) }))}
+        options={[{ value: "", label: $t("Escoller fluxo…") }, ...$flows.map((f) => ({ value: f.id, label: `${f.name} · ${f.kind === "imaxe" ? $t("Imaxe") : $t("Vídeo")}` }))]}
+      />
+      <Toggle label={$t("Vixiar o cartafol")} bind:checked={$watch.on} disabled={!$watch.dir || !$watch.flowId} />
     {/if}
   </section>
 

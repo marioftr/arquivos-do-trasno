@@ -504,6 +504,10 @@ export async function estimateImage(input: string, ext: string, quality: number,
 }
 
 /** Troca os cartafoles polos ficheiros que levan dentro. */
+/** Ficheiros directos dun cartafol (nome e peso), sen subcartafoles. */
+export const ensureDir = (dir: string): Promise<void> => call("ensure_dir", { dir });
+export const listFolder = (dir: string): Promise<{ path: string; name: string; size: number }[]> => call("list_folder", { dir });
+
 export async function expandPaths(paths: string[]): Promise<string[]> {
   return call("expand_paths", { paths });
 }

@@ -150,6 +150,8 @@ pub fn run() {
             commands::compress_video,
             commands::open_url,
             commands::expand_paths,
+            commands::list_folder,
+            commands::ensure_dir,
             explorer::open_in_app,
             commands::estimate_video,
             commands::video_encoders,

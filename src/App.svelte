@@ -16,6 +16,7 @@
   import { t, lang, LANGS, type Lang } from "./lib/i18n";
   import { theme, dialog, pastedLink, downloadTab, openSettings, openHub, welcomeIfNeeded, tutorialOpen, tutorialSeen, openTutorial, type Theme } from "./lib/settings";
   import { appVersion, updateAvailable, autoUpdate } from "./lib/updates";
+  import { startWatching } from "./lib/watch";
   import { watchExplorerMenu } from "./lib/explorerMenu";
   import QuickJob from "./lib/components/QuickJob.svelte";
   import HubDialog from "./lib/components/HubDialog.svelte";
@@ -296,6 +297,7 @@
       engine.enableProgress().catch(() => {});
       unlistenProgress = await listen<number>("trasno://progress", (e) => reportProgress(e.payload));
       refreshProcs();
+      startWatching();
       scheduleTip(true);
       procTimer = setInterval(refreshProcs, 2000);
     }

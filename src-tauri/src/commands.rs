@@ -543,6 +543,36 @@ pub async fn cut_silence(input: String, output: String, overwrite: bool, thresho
     blocking(move || cut_silence(&PathBuf::from(input), &PathBuf::from(output), overwrite, &SilenceOptions { threshold_db, min_silence, padding }).map_err(to_err)).await
 }
 
+/// Ficheiros directos dun cartafol (sen entrar nos subcartafoles nin nos agochados), co seu peso: o que usa «Cartafol vixiado».
+#[derive(serde::Serialize)]
+pub struct FolderFile {
+    path: String,
+    name: String,
+    size: u64,
+}
+/// Crea o cartafol (e os que falten) se non existe.
+#[tauri::command]
+pub fn ensure_dir(dir: String) -> Result<(), String> {
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())
+}
+#[tauri::command]
+pub async fn list_folder(dir: String) -> Result<Vec<FolderFile>, String> {
+    blocking(move || {
+        let rd = std::fs::read_dir(&dir).map_err(|e| e.to_string())?;
+        let mut out: Vec<FolderFile> = rd
+            .flatten()
+            .filter_map(|e| {
+                let name = e.file_name().to_string_lossy().to_string();
+                let m = e.metadata().ok()?;
+                (m.is_file() && !name.starts_with('.')).then(|| FolderFile { path: e.path().to_string_lossy().to_string(), name, size: m.len() })
+            })
+            .collect();
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok::<_, String>(out)
+    })
+    .await
+}
+
 /// Troca os cartafoles por os ficheiros que levan dentro (ata 6 niveis e 3000 ficheiros); os ficheiros pasan tal cal.
 #[tauri::command]
 pub async fn expand_paths(paths: Vec<String>) -> Vec<String> {

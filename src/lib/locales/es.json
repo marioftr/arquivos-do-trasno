@@ -2701,5 +2701,11 @@
   "Comprimir co perfil «{name}»": "Comprimir con el perfil «{name}»",
   "Quedar só co son ({fmt})": "Quedarse solo con el sonido ({fmt})",
   "Quedar só co son": "Quedarse solo con el sonido",
-  "Comparar": "Comparar"
+  "Comparar": "Comparar",
+  "Cartafol vixiado": "Carpeta vigilada",
+  "Mentres a app está aberta, cada ficheiro novo do cartafol pasa polo fluxo e o resultado vai a «{out}». O que xa había non se toca.": "Mientras la app está abierta, cada archivo nuevo de la carpeta pasa por el flujo y el resultado va a «{out}». Lo que ya había no se toca.",
+  "Primeiro garda un fluxo na pestana Fluxo dunha imaxe ou dun vídeo.": "Primero guarda un flujo en la pestaña Flujo de una imagen o de un vídeo.",
+  "Escoller fluxo…": "Elegir flujo…",
+  "Vixiar o cartafol": "Vigilar la carpeta",
+  "Feito! Pasei {name} polo fluxo «{flow}» en {dir}: de {from} a {to}.": "¡Hecho! Pasé {name} por el flujo «{flow}» en {dir}: de {from} a {to}."
 }
