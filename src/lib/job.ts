@@ -24,12 +24,71 @@ export interface Job {
 
 let active: { tracker: Tracker; progress: Writable<number | null> } | null = null;
 
+// ---- cola: o motor só leva un traballo da app á vez (a cancelación, a pausa e o avance son únicos), así que os demais agardan a súa vez
+export interface Queued {
+  id: string;
+  title: string;
+  subtitle: string;
+}
+/** Os traballos que agardan, na orde en que van ir. */
+export const queue = writable<Queued[]>([]);
+interface Waiting extends Queued {
+  go: () => void;
+  drop: () => void;
+}
+const waiting: Waiting[] = [];
+let running = false;
+const publish = () => queue.set(waiting.map(({ id, title, subtitle }) => ({ id, title, subtitle })));
+
+/** Quita un traballo da cola antes de que empece. */
+export function dequeue(id: string): boolean {
+  const i = waiting.findIndex((w) => w.id === id);
+  if (i < 0) return false;
+  const [w] = waiting.splice(i, 1);
+  publish();
+  w.drop();
+  return true;
+}
+/** Move un traballo da cola: -1 adiántao, 1 atrásao. */
+export function moveQueued(id: string, by: -1 | 1) {
+  const i = waiting.findIndex((w) => w.id === id);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= waiting.length) return;
+  [waiting[i], waiting[j]] = [waiting[j], waiting[i]];
+  publish();
+}
+const nextInQueue = () => {
+  running = false;
+  waiting.shift()?.go();
+  publish();
+};
+
+/** Traballos que rematan mal ou se cancelaron, para volver tentalos (só mentres a app está aberta). */
+export interface Retryable {
+  id: string;
+  title: string;
+  state: "error" | "cancelled";
+  again: () => Promise<void>;
+}
+export const retryable = writable<Retryable[]>([]);
+export const forgetRetry = (id: string) => retryable.update((l) => l.filter((r) => r.id !== id));
+export function retry(id: string) {
+  const r = get(retryable).find((x) => x.id === id);
+  if (!r) return;
+  forgetRetry(id);
+  void r.again();
+}
+
 /** Chámase cando chega un aviso de progreso do motor: vai ao traballo da app que estea en marcha. */
 export function reportProgress(f: number) {
   if (!active) return;
   active.progress.set(f);
   liveProgress.set(f);
   active.tracker.update({ progress: f });
+}
+
+function addRetry(id: string, title: string, state: "error" | "cancelled", again: () => Promise<void>) {
+  retryable.update((l) => [{ id, title, state, again }, ...l].slice(0, 8));
 }
 
 export function createJob(): Job {
@@ -42,12 +101,32 @@ export function createJob(): Job {
     progress,
     async run(working, fail, job, title) {
       busy.set(true);
-      text.set(tr(working));
       progress.set(null);
-      await beginJob().catch(() => {});
       const current = get(files).find((f) => f.path === get(activePath));
       const name = title ?? current?.name;
-      const tracker = track({ title: name ?? tr("Traballo"), subtitle: tr(working), source: "app" });
+      const queuedFirst = running;
+      const tracker = track({ title: name ?? tr("Traballo"), subtitle: tr(working), source: "app", state: queuedFirst ? "queued" : "running" });
+      if (queuedFirst) {
+        // Outro traballo está en marcha: este agarda a súa vez, sen pisarlle a cancelación nin o avance.
+        text.set(tr("Na cola: agardando a súa vez…"));
+        const turn = await new Promise<boolean>((resolve) => {
+          waiting.push({ id: tracker.id, title: name ?? tr("Traballo"), subtitle: tr(working), go: () => resolve(true), drop: () => resolve(false) });
+          publish();
+          setTimeout(refreshProcs, 250);
+        });
+        if (!turn) {
+          noteAction("O trasno quitou da cola o traballo de «{name}»", { name: name ?? "" });
+          trasnoSay(tr("Quitei «{name}» da cola.", { name: name ?? "" }), "info", 6000);
+          tracker.finish("cancelled");
+          busy.set(false);
+          setTimeout(refreshProcs, 250);
+          return;
+        }
+        tracker.start();
+      }
+      running = true;
+      text.set(tr(working));
+      await beginJob().catch(() => {});
       active = { tracker, progress };
       setTimeout(refreshProcs, 250);
       noteAction("O trasno comezou o traballo de «{name}»", { name: name ?? "" });
@@ -72,6 +151,7 @@ export function createJob(): Job {
           trasnoSay(tr("Traballo cancelado. Deixei todo ordenado, sen ficheiros a medias."), "info", 8000);
           noteAction("O trasno cancelou o traballo de «{name}»", { name: name ?? "" });
           tracker.finish("cancelled");
+          addRetry(tracker.id, name ?? tr("Traballo"), "cancelled", () => this.run(working, fail, job, title));
           jobEnd.set({ kind: "cancelled", title: name ?? tr("Traballo"), at: Date.now() });
         } else {
           const missing = missingToolOf(e);
@@ -80,6 +160,7 @@ export function createJob(): Job {
           trasnoSay(full, "warn", 45000, undefined, { copy: full, notify: true });
           noteAction("O trasno tropezou co traballo de «{name}»", { name: name ?? "" }, undefined, `${tr(fail)}\n${errText(e)}`);
           tracker.finish("error", { detail: errText(e).slice(0, 200) });
+          if (!missing) addRetry(tracker.id, name ?? tr("Traballo"), "error", () => this.run(working, fail, job, title));
           jobEnd.set({ kind: "error", title: name ?? tr("Traballo"), at: Date.now() });
         }
       } finally {
@@ -89,6 +170,7 @@ export function createJob(): Job {
         liveProgress.set(null);
         busy.set(false);
         setTimeout(refreshProcs, 250);
+        nextInQueue();
       }
     },
     say(ok, t) {

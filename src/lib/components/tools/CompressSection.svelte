@@ -13,7 +13,7 @@
   import { t, tr } from "../../i18n";
   import { createForm, useForm } from "../../forms";
   import { createJob } from "../../job";
-  import { savedProfiles } from "../../settings";
+  import { savedProfiles, workersFor } from "../../settings";
   import { toast } from "../../toasts";
   import { samePath, askPath, askDir } from "./shared";
   import Icon from "../Icon.svelte";
@@ -328,7 +328,7 @@
       }
     };
     // As imaxes van de tres en tres; o vídeo codifica de un en un (xa usa todos os núcleos).
-    await Promise.all(Array.from({ length: Math.min(isImage ? 3 : 1, files.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(workersFor(isImage ? 3 : 1), files.length) }, worker));
     const bad = results.filter((r) => r.state === "erro").length;
     job.say(!bad, bad
       ? tr("Vaites! {bad} de {total} {total:ficheiro|ficheiros} {bad:escapóuseme|escapáronseme}.", { bad, total: files.length })

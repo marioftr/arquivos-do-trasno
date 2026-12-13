@@ -61,7 +61,7 @@ pub fn proc_list() -> Vec<Value> {
             };
             let updated = v.get("updated").and_then(|x| x.as_u64()).unwrap_or(0);
             let state = v.get("state").and_then(|x| x.as_str()).unwrap_or("").to_string();
-            if state == "running" {
+            if state == "running" || state == "queued" {
                 if now.saturating_sub(updated) > STALE_SECS * 1000 {
                     v["state"] = json!("interrupted");
                     v["ended"] = json!(updated);
@@ -114,7 +114,7 @@ pub fn proc_clear_finished() {
                 .and_then(|t| serde_json::from_str::<Value>(&t).ok())
                 .map(|v| {
                     let updated = v.get("updated").and_then(|x| x.as_u64()).unwrap_or(0);
-                    v.get("state").and_then(|x| x.as_str()) == Some("running") && now_ms().saturating_sub(updated) <= STALE_SECS * 1000
+                    matches!(v.get("state").and_then(|x| x.as_str()), Some("running" | "queued")) && now_ms().saturating_sub(updated) <= STALE_SECS * 1000
                 })
                 .unwrap_or(false);
             if !running {

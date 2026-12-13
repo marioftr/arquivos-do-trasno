@@ -10,6 +10,7 @@
   import { t, tr } from "../../i18n";
   import { createForm, useForm } from "../../forms";
   import { createJob } from "../../job";
+  import { workersFor } from "../../settings";
   import { targetsForCategory, OFFICE_EXTS, PDF_TO_DOC, withExtension, fileNameOf, formatBytes, AUDIO_TARGETS, CLIP_TARGETS, TRASNO, fallo, listo, firstFrameNotice } from "../../formats";
   import LockNote from "../ui/LockNote.svelte";
   import { samePath, askPath, askDir } from "./shared";
@@ -184,7 +185,7 @@
         results = results;
       }
     };
-    await Promise.all(Array.from({ length: Math.min(MAX_CONCURRENT, selection.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(workersFor(MAX_CONCURRENT), selection.length) }, worker));
     const bad = results.filter((r) => r.state === "erro").length;
     job.say(!bad, bad
       ? tr("Vaites! {bad} de {total} {total:ficheiro|ficheiros} {bad:escapóuseme|escapáronseme}.", { bad, total: selection.length })

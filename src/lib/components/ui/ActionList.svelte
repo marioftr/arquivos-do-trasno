@@ -40,7 +40,7 @@
   $: actionRows = $actions.map((a, i): Row => ({ key: `a${i}|${a.at}|${a.text}`, at: a.at, text: a.text, idx: i, undo: !!a.undo, copy: a.copy, outputs: a.outputs }));
   // Os traballos desta sesión da app xa están contados polas accións; só entran os demais (xanelas rápidas e sesións anteriores).
   $: procRows = $procs
-    .filter((p) => p.state !== "running" && !(p.source === "app" && p.started >= sessionStart))
+    .filter((p) => p.state !== "running" && p.state !== "queued" && !(p.source === "app" && p.started >= sessionStart))
     .map((p): Row => ({
       key: `p${p.id}`,
       at: p.ended ?? p.started,

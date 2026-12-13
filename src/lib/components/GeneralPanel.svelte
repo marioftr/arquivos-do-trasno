@@ -1,7 +1,7 @@
 <script lang="ts">
   import { open } from "@tauri-apps/plugin-dialog";
   import { t, lang, LANGS, type Lang } from "../i18n";
-  import { theme, outputMode, outputFolder, openHub, openTutorial, motionReduced, motionPref, uiScale, UI_SCALES, type Theme, type OutputMode } from "../settings";
+  import { theme, outputMode, outputFolder, openHub, openTutorial, motionReduced, motionPref, uiScale, UI_SCALES, batchParallel, BATCH_PARALLEL, type Theme, type OutputMode } from "../settings";
   import { installExplorerMenu } from "../explorerMenu";
   import { autoCheck } from "../updates";
   import { fileNameOf } from "../formats";
@@ -89,6 +89,16 @@
     {#if modeV === "folder"}
       <button class="btn" on:click={chooseFolder}><Icon name="folder" size={14} /> {$outputFolder ? fileNameOf($outputFolder) : $t("Escoller cartafol…")}</button>
     {/if}
+  </section>
+
+  <section>
+    <h3>{$t("Lotes")}</h3>
+    <Segmented
+      label={$t("Ficheiros á vez")}
+      info={$t("Ficheiros que trata un lote á vez: menos deixan o equipo libre; máis acaban antes. Automático: imaxes de 3 en 3 e vídeo de un en un.")}
+      options={BATCH_PARALLEL.map((v) => ({ value: v, label: v === "auto" ? $t("Automático") : v }))}
+      bind:value={$batchParallel}
+    />
   </section>
 
   <section>

@@ -305,7 +305,7 @@
     window.addEventListener("keydown", (e) => (e.ctrlKey || e.metaKey) && ["+", "=", "-", "_", "0"].includes(e.key) && e.preventDefault());
     // Pechar co traballo a medias: avísase antes, e se se confirma páranse os procesos sen deixar ficheiros rotos.
     unlistenClose = await getCurrentWindow().onCloseRequested(async (e) => {
-      const busy = $procs.some((p) => p.state === "running");
+      const busy = $procs.some((p) => p.state === "running" || p.state === "queued");
       if (!busy) return;
       e.preventDefault();
       const ok = await ask($t("Hai procesos en marcha. Se pechas agora, cancelaranse e non quedará ningún ficheiro a medias."), { title: $t("Pechar a aplicación?"), kind: "warning", okLabel: $t("Pechar igualmente"), cancelLabel: $t("Seguir") }).catch(() => false);

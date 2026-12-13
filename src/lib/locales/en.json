@@ -2668,5 +2668,18 @@
   "Procesador": "Processor",
   "GPU NVIDIA": "NVIDIA GPU",
   "GPU Intel": "Intel GPU",
-  "GPU AMD": "AMD GPU"
+  "GPU AMD": "AMD GPU",
+  "Na cola: agardando a súa vez…": "Queued: waiting for its turn…",
+  "Quitei «{name}» da cola.": "I removed “{name}” from the queue.",
+  "Na cola": "Queued",
+  "Adiantar": "Move up",
+  "Atrasar": "Move down",
+  "Quitar da cola": "Remove from queue",
+  "Para reintentar": "To retry",
+  "Reintentar": "Retry",
+  "Descartar": "Dismiss",
+  "Lotes": "Batches",
+  "Ficheiros á vez": "Files at once",
+  "Ficheiros que trata un lote á vez: menos deixan o equipo libre; máis acaban antes. Automático: imaxes de 3 en 3 e vídeo de un en un.": "Files a batch handles at once: fewer keeps the computer free; more finishes sooner. Automatic: images 3 at a time, video one at a time.",
+  "O trasno quitou da cola o traballo de «{name}»": "The trasno removed “{name}” from the queue"
 }

@@ -2668,5 +2668,18 @@
   "Procesador": "Procesador",
   "GPU NVIDIA": "GPU NVIDIA",
   "GPU Intel": "GPU Intel",
-  "GPU AMD": "GPU AMD"
+  "GPU AMD": "GPU AMD",
+  "Na cola: agardando a súa vez…": "En la cola: esperando su turno…",
+  "Quitei «{name}» da cola.": "Quité «{name}» de la cola.",
+  "Na cola": "En la cola",
+  "Adiantar": "Adelantar",
+  "Atrasar": "Retrasar",
+  "Quitar da cola": "Quitar de la cola",
+  "Para reintentar": "Para reintentar",
+  "Reintentar": "Reintentar",
+  "Descartar": "Descartar",
+  "Lotes": "Lotes",
+  "Ficheiros á vez": "Archivos a la vez",
+  "Ficheiros que trata un lote á vez: menos deixan o equipo libre; máis acaban antes. Automático: imaxes de 3 en 3 e vídeo de un en un.": "Archivos que trata un lote a la vez: menos dejan el equipo libre; más acaban antes. Automático: imágenes de 3 en 3 y vídeo de uno en uno.",
+  "O trasno quitou da cola o traballo de «{name}»": "El trasno quitó de la cola el trabajo de «{name}»"
 }

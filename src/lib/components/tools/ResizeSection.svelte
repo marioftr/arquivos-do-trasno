@@ -8,6 +8,7 @@
   import { t, tr } from "../../i18n";
   import { createForm, useForm } from "../../forms";
   import { createJob } from "../../job";
+  import { workersFor } from "../../settings";
   import { samePath, askOutput, askDir } from "./shared";
   import Levels from "../ui/Levels.svelte";
   import LockNote from "../ui/LockNote.svelte";
@@ -190,7 +191,7 @@
         rows = rows;
       }
     };
-    await Promise.all(Array.from({ length: Math.min(3, list.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(workersFor(3), list.length) }, worker));
     const bad = rows.filter((r) => r.state === "erro").length;
     job.say(
       !bad,

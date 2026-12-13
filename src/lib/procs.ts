@@ -4,7 +4,7 @@
 import { writable } from "svelte/store";
 import { call } from "./errors";
 
-export type ProcState = "running" | "done" | "error" | "cancelled" | "interrupted";
+export type ProcState = "queued" | "running" | "done" | "error" | "cancelled" | "interrupted";
 
 export interface Proc {
   id: string;
@@ -36,12 +36,14 @@ const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).sli
 
 export interface Tracker {
   id: string;
+  /** Un traballo que agardaba na cola empeza de verdade. */
+  start: () => void;
   update: (patch: Partial<Proc>) => void;
   finish: (state: Exclude<ProcState, "running">, patch?: Partial<Proc>) => void;
 }
 
 /** Empeza a rexistrar un traballo: garda o seu estado en disco e latexa mentres siga en marcha. */
-export function track(init: { title: string; subtitle?: string; source: "quick" | "app" }): Tracker {
+export function track(init: { title: string; subtitle?: string; source: "quick" | "app"; state?: "queued" | "running" }): Tracker {
   const rec: Proc = { id: newId(), state: "running", progress: 0, started: Date.now(), outputs: [], ...init };
   let last = 0;
   let pending: ReturnType<typeof setTimeout> | null = null;
@@ -53,6 +55,10 @@ export function track(init: { title: string; subtitle?: string; source: "quick" 
   save();
   return {
     id: rec.id,
+    start() {
+      Object.assign(rec, { state: "running", started: Date.now() });
+      save();
+    },
     update(patch) {
       Object.assign(rec, patch);
       // Sen inundar o disco: como máximo unha escritura cada 300 ms.

@@ -108,6 +108,15 @@ function persistedText(key: string) {
 }
 export const outputFolder = persistedText("arquivos-do-trasno.output-folder");
 
+/** Ficheiros que se tratan á vez nun lote: «auto» deixa o que mellor vai a cada ferramenta (as imaxes de tres en tres, o vídeo de un en un). */
+export const BATCH_PARALLEL = ["auto", "1", "2", "3", "4"] as const;
+export const batchParallel = persisted<(typeof BATCH_PARALLEL)[number]>("arquivos-do-trasno.lotes-a-vez", [...BATCH_PARALLEL], "auto");
+/** Cantos ficheiros de lote van á vez; `auto` é o que usa cada ferramenta se non se elixiu nada. */
+export const workersFor = (auto: number): number => {
+  const v = get(batchParallel);
+  return v === "auto" ? auto : Number(v);
+};
+
 /** Que xanela modal está aberta: o centro (procesos, axustes, novidades, créditos) ou o buscador de accións. */
 export const dialog = writable<"hub" | "palette" | "download" | null>(null);
 /** Ligazón que traía o portapapeis: Descargar por ligazón colleaa ao abrirse. */

@@ -98,7 +98,7 @@ function whenIdle(): Promise<void> {
   return new Promise((resolve) => {
     let off = () => {};
     off = procs.subscribe((l) => {
-      if (!l.some((p) => p.state === "running")) {
+      if (!l.some((p) => p.state === "running" || p.state === "queued")) {
         queueMicrotask(() => off());
         resolve();
       }
