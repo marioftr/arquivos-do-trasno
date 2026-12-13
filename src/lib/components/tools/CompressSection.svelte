@@ -14,6 +14,7 @@
   import { createForm, useForm } from "../../forms";
   import { createJob } from "../../job";
   import { savedProfiles, workersFor } from "../../settings";
+  import { PROFILES, profileValues } from "../../videoProfiles";
   import { toast } from "../../toasts";
   import { samePath, askPath, askDir } from "./shared";
   import Icon from "../Icon.svelte";
@@ -38,15 +39,6 @@
 
   // Perfís de saída para vídeo: cada un fixa a calidade e os axustes de compatibilidade.
   // `deinterlace`: 0 non, 1 só se está entrelazado, 2 sempre (cadencia dobre, como facía o DV orixinal).
-  // Os perfís fixos usan H.264 co procesador e velocidade lenta (o que abre en todas partes); Personalizado deixa cambialo todo.
-  const ENC = { codec: "h264", preset: "slow", encoder: "cpu", twoPass: false };
-  const PROFILES: Record<string, { label: string; hint?: string; v: { crf: number; maxHeight: number; audioKbps: number; deinterlace: number; compat: boolean; codec: string; preset: string; encoder: string; twoPass: boolean } }> = {
-    universal: { label: "Universal optimizado", hint: "MP4 H.264 que abre en móbiles, televisións e navegadores.", v: { crf: 20, maxHeight: 0, audioKbps: 160, deinterlace: 1, compat: true, ...ENC } },
-    minidv: { label: "Mini DV a MP4 (sen perda visible)", hint: "Para cintas dixitalizadas en AVI/DV: desentrelaza e dá calidade moi alta.", v: { crf: 18, maxHeight: 0, audioKbps: 192, deinterlace: 2, compat: true, ...ENC } },
-    youtube: { label: "Para subir a YouTube", hint: "Calidade alta e MP4 con «faststart», o que recomenda YouTube. Non reduce a resolución.", v: { crf: 18, maxHeight: 0, audioKbps: 192, deinterlace: 1, compat: true, ...ENC } },
-    movil: { label: "Móbil e mensaxería", hint: "720p e calidade equilibrada, para WhatsApp ou correo.", v: { crf: 26, maxHeight: 720, audioKbps: 128, deinterlace: 1, compat: true, ...ENC } },
-    custom: { label: "Personalizado", v: { crf: 28, maxHeight: 0, audioKbps: 128, deinterlace: 0, compat: false, ...ENC, preset: "medium" } },
-  };
   const initialProfile = isImage ? "custom" : "universal";
   // Opcións segundo a orientación do vídeo: en vertical, as proporcións «de pé».
   $: portrait = !!first && (first as any).width && (first as any).height ? (first as any).height > (first as any).width : false;
@@ -138,14 +130,7 @@
   // Ao escoller un perfil aplícanse os seus valores; despois pódese seguir afinando.
   // Os valores que definen un perfil. Se non coinciden cos do perfil elixido, o perfil pasa a «Personalizado».
   const keyOf = (f: any) => JSON.stringify([f.mode, f.crf, f.maxHeight, f.audioKbps, f.deinterlace, f.compat, f.dar, f.codec, f.preset, f.encoder, f.mode === "bitrate" ? [f.videoKbps, f.twoPass] : 0]);
-  const valuesOf = (id: string): Record<string, any> | null => {
-    if (id.startsWith("user:")) {
-      const mine = get(savedProfiles).find((x) => `user:${x.id}` === id);
-      // Os perfís gardados antes dos códecs levan H.264 co procesador, que era o que facían.
-      return mine ? { codec: "h264", preset: mine.v.compat ? "slow" : "medium", encoder: "cpu", twoPass: false, ...mine.v } : null;
-    }
-    return PROFILES[id] && id !== "custom" ? { mode: "quality", dar: "", ...PROFILES[id].v } : null;
-  };
+  const valuesOf = profileValues;
   /** Elixe un perfil: cambia o perfil e os seus valores dunha soa vez. */
   function pickProfile(id: string) {
     if (isImage) return;

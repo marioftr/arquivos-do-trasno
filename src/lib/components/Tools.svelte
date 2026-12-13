@@ -26,6 +26,7 @@
   import RestoreSection from "./tools/RestoreSection.svelte";
   import RestoreImageSection from "./tools/RestoreImageSection.svelte";
   import ResizeSection from "./tools/ResizeSection.svelte";
+  import FlowSection from "./tools/FlowSection.svelte";
   import StitchSection from "./tools/StitchSection.svelte";
   import SliceSection from "./tools/SliceSection.svelte";
   import TagsSection from "./tools/TagsSection.svelte";
@@ -68,17 +69,17 @@
     if (!cat) return [];
     if (many) {
       if (pdf) return [tab("merge", "Unir")];
-      if (cat === "imaxe") return [tab("convert", "Converter"), tab("compress", "Comprimir"), tab("restore", "Restaurar"), tab("resize", "Redimensionar"), tab("merge", "Unir"), tab("stitch", "Xuntar")];
-      if (cat === "video") return [tab("convert", "Converter"), tab("merge", "Unir"), ...multiMkv()];
+      if (cat === "imaxe") return [tab("convert", "Converter"), tab("compress", "Comprimir"), tab("restore", "Restaurar"), tab("resize", "Redimensionar"), tab("merge", "Unir"), tab("stitch", "Xuntar"), tab("flow", "Fluxo")];
+      if (cat === "video") return [tab("convert", "Converter"), tab("merge", "Unir"), ...multiMkv(), tab("flow", "Fluxo")];
       if (cat === "audio") return [tab("convert", "Converter"), tab("merge", "Unir"), ...multiMkv()];
       return [tab("convert", "Converter")];
     }
     switch (cat) {
       case "imaxe":
         // Nas imaxes Transformar é xirar, voltar e recortar: a icona é o cadro de recorte.
-        return [tab("convert", "Converter"), tab("compress", "Comprimir"), tab("edit", "Transformar", "crop"), tab("restore", "Restaurar"), tab("cutout", "Quitar fondo"), tab("resize", "Redimensionar"), tab("slice", "Dividir"), tab("annotate", "Anotar"), tab("icons", "Iconas"), tab("ocr", "Recoñecer texto (OCR)"), tab("info", "Información")];
+        return [tab("convert", "Converter"), tab("compress", "Comprimir"), tab("edit", "Transformar", "crop"), tab("restore", "Restaurar"), tab("cutout", "Quitar fondo"), tab("resize", "Redimensionar"), tab("slice", "Dividir"), tab("annotate", "Anotar"), tab("icons", "Iconas"), tab("ocr", "Recoñecer texto (OCR)"), tab("flow", "Fluxo"), tab("info", "Información")];
       case "video":
-        return [tab("convert", "Converter"), tab("edit", "Editar"), tab("sound", "Son"), ...(ext === "gif" ? [] : [tab("restore", "Restaurar"), tab("transcribe", "Transcribir")]), tab("subtitles", "Subtítulos"), ...mkvTab(), tab("extract", "Extraer"), tab("info", "Información")];
+        return [tab("convert", "Converter"), tab("edit", "Editar"), tab("sound", "Son"), ...(ext === "gif" ? [] : [tab("restore", "Restaurar"), tab("transcribe", "Transcribir")]), tab("subtitles", "Subtítulos"), ...mkvTab(), tab("extract", "Extraer"), tab("flow", "Fluxo"), tab("info", "Información")];
       case "audio":
         return [tab("convert", "Converter"), tab("edit", "Editar"), tab("sound", "Son"), tab("transcribe", "Transcribir"), tab("tags", "Etiquetas"), ...mkvTab(), tab("info", "Información")];
       case "documento":
@@ -300,6 +301,8 @@
           <PdfCompressSection file={first} />
         {:else if current === "security" && first}
           <PdfSecuritySection file={first} />
+        {:else if current === "flow" && (category === "imaxe" || category === "video")}
+          <FlowSection {selection} {category} />
         {:else if current === "merge"}
           <MergeSection {selection} {category} />
         {:else if current === "info" && first}
