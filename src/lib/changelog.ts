@@ -19,6 +19,23 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.2.7",
+    date: "2026-12-13",
+    title: {
+      gl: "Fluxos, cola de procesos, GPU e cartafol vixiado",
+      es: "Flujos, cola de procesos, GPU y carpeta vigilada",
+      en: "Flows, process queue, GPU and watched folder",
+    },
+    changes: [
+      { kind: "new", gl: "Pestana «Fluxo» en imaxes e vídeos: varios pasos seguidos sobre cada ficheiro, gardados co seu nome.", es: "Pestaña «Flujo» en imágenes y vídeos: varios pasos seguidos sobre cada archivo, guardados con su nombre.", en: "A “Flow” tab for images and videos: several steps in a row on each file, saved by name." },
+      { kind: "new", gl: "Cartafol vixiado (Axustes): os ficheiros novos que caen nun cartafol pasan por un fluxo e saen en «Procesados».", es: "Carpeta vigilada (Ajustes): los archivos nuevos que caen en una carpeta pasan por un flujo y salen en «Procesados».", en: "Watched folder (Settings): new files dropped in a folder go through a flow and come out in “Procesados”." },
+      { kind: "new", gl: "Comprimir vídeo con H.264, H.265 ou AV1, velocidade, dúas pasadas e aceleración por GPU (NVIDIA, Intel ou AMD).", es: "Comprimir vídeo con H.264, H.265 o AV1, velocidad, dos pasadas y aceleración por GPU (NVIDIA, Intel o AMD).", en: "Compress video with H.264, H.265 or AV1, speed, two passes and GPU acceleration (NVIDIA, Intel or AMD)." },
+      { kind: "new", gl: "Procesos en cola: os traballos agardan a súa vez e pódense adiantar, atrasar, quitar e reintentar; os lotes teñen «Ficheiros á vez».", es: "Procesos en cola: los trabajos esperan su turno y se pueden adelantar, atrasar, quitar y reintentar; los lotes tienen «Archivos a la vez».", en: "Queued processes: jobs wait their turn and can be moved up, moved down, removed and retried; batches have “Files at once”." },
+      { kind: "new", gl: "Comprimir amosa o resultado no visor, e «Comparar» pon o orixinal e o resultado a cada lado dun divisor (tamén en Restaurar).", es: "Comprimir muestra el resultado en el visor, y «Comparar» pone el original y el resultado a cada lado de un divisor (también en Restaurar).", en: "Compress shows the result in the viewer, and “Compare” puts the original and the result on each side of a slider (also in Restore)." },
+      { kind: "new", gl: "Transcribir pode traducir os subtítulos de camiño (galego, español, inglés ou catalán).", es: "Transcribir puede traducir los subtítulos de paso (gallego, español, inglés o catalán).", en: "Transcribe can translate the subtitles along the way (Galician, Spanish, English or Catalan)." },
+    ],
+  },
+  {
     version: "0.2.6",
     date: "2026-11-29",
     title: {
