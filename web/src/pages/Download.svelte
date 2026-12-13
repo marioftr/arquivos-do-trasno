@@ -23,6 +23,7 @@
   $: date = release ? new Date(release.date).toLocaleDateString($lang === "gl" ? "gl-ES" : $lang === "es" ? "es-ES" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
 </script>
 
+<div class="col">
 <div class="head">
   <div class="hero-tr" use:heroSlot></div>
   <div>
@@ -74,15 +75,17 @@
   <p>{$t("A web tamén se pode instalar coma unha app. No iPhone: Compartir → Engadir á pantalla de inicio. En Android: menú do navegador → Instalar aplicación.")}</p>
   <div class="row"><a class="btn" href={href("ferramentas")}>{$t("Ver as ferramentas")}</a></div>
 </section>
+</div>
 
 <style>
+  /* Columna centrada: cabeceira e paneis comparten ancho, sen ocos á dereita nin á esquerda. */
+  .col { max-width: 46rem; margin: 0 auto; }
   .hero-tr { flex: none; width: 96px; height: 106px; }
   .head { display: flex; align-items: center; gap: var(--sp-5); margin-bottom: var(--sp-6); }
   h1 { margin: 0 0 var(--sp-2); font-size: var(--fs-h1); line-height: 1.15; outline: none; font-weight: var(--fw-strong); letter-spacing: var(--tracking-heading); }
   .lead { margin: 0; color: var(--text-muted); max-width: 36rem; }
   .note { margin: 0 0 var(--sp-5); padding-left: var(--sp-4); border-left: 3px solid var(--accent-pdf); }
-  /* O panel non pasa do ancho do texto: así non quedan ocos á dereita. */
-  .block { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); max-width: 46rem; margin-bottom: var(--sp-4); padding: var(--sp-5); background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); }
+  .block { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); margin-bottom: var(--sp-4); padding: var(--sp-5); background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); }
   .block:first-of-type { border-color: var(--accent); }
   h2 { margin: 0; font-size: var(--fs-h3); font-weight: var(--fw-strong); }
   .block p { margin: 0; }
