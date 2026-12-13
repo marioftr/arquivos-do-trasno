@@ -2657,5 +2657,16 @@
   "Tamaño da letra": "Text size",
   "Primeiro, o tamaño da letra: elixe o que che resulte máis cómodo de ler. Despois podes cambialo en Axustes.": "First, the text size: pick the one that's most comfortable to read. You can change it later in Settings.",
   "Así se ve o texto da app.": "This is how the app's text looks.",
-  "Agora o tema: claro, escuro ou o do sistema. Tamén o podes cambiar despois en Axustes.": "Now the theme: light, dark or the system's. You can also change it later in Settings."
+  "Agora o tema: claro, escuro ou o do sistema. Tamén o podes cambiar despois en Axustes.": "Now the theme: light, dark or the system's. You can also change it later in Settings.",
+  "H.264 abre en todas partes. H.265 e AV1 pesan menos coa mesma calidade, pero non os len todos os aparellos.": "H.264 plays everywhere. H.265 and AV1 weigh less at the same quality, but not every device can play them.",
+  "Máis lenta: pesa menos coa mesma calidade.": "Slower: smaller file at the same quality.",
+  "Codificador": "Encoder",
+  "A GPU codifica moito máis rápido, pero pesa algo máis coa mesma calidade.": "The GPU encodes much faster, but the file is a bit larger at the same quality.",
+  "Dúas pasadas": "Two passes",
+  "Reparte o bitrate segundo o que pida cada escena. Só co procesador, en H.264 e H.265.": "Spreads the bitrate by what each scene needs. Processor only, with H.264 and H.265.",
+  "Lenta": "Slow",
+  "Procesador": "Processor",
+  "GPU NVIDIA": "NVIDIA GPU",
+  "GPU Intel": "Intel GPU",
+  "GPU AMD": "AMD GPU"
 }

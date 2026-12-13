@@ -4,6 +4,7 @@
 
 use crate::error::{EngineError, Result};
 use crate::ffmpeg::{self, check_success, run_ffmpeg};
+use crate::video_encode::{self, Codec, Hw, Speed};
 use crate::integrity::{assert_non_empty_file, ensure_distinct, AtomicOutput};
 use crate::image_meta::{Carried, Metadata};
 use image::DynamicImage;
@@ -375,6 +376,14 @@ pub struct VideoCompress {
     pub compat: bool,
     /// Relación de aspecto de pantalla forzada (p. ex. «4/3» ou «16/9»), útil nos vídeos DV anamórficos.
     pub dar: Option<String>,
+    /// Códec: «h264» (por defecto), «h265» ou «av1».
+    pub codec: String,
+    /// Velocidade: «fast», «medium» ou «slow». Baleiro: a do perfil (lenta con `compat`, se non equilibrada).
+    pub preset: String,
+    /// Codificador: «cpu» (por defecto), «nvenc», «qsv» ou «amf».
+    pub encoder: String,
+    /// Bitrate fixo en dúas pasadas (só H.264 e H.265 co procesador; noutro caso faise nunha).
+    pub two_pass: bool,
 }
 
 fn scale_filter(max_height: Option<u32>) -> Option<String> {
@@ -402,18 +411,22 @@ fn inspect(input: &Path) -> Result<Streams> {
     Ok(Streams { duration, has_audio })
 }
 
-fn x264_common(crf: Option<u8>, vkbps: Option<u32>, vf: &Option<String>) -> Vec<String> {
-    let mut a: Vec<String> = vec!["-c:v".into(), "libx264".into(), "-preset".into(), "medium".into(), "-pix_fmt".into(), "yuv420p".into()];
-    if let Some(c) = crf {
-        a.extend(["-crf".into(), c.clamp(16, 45).to_string()]);
-    }
-    if let Some(v) = vkbps {
-        a.extend(["-b:v".into(), format!("{v}k")]);
-    }
-    if let Some(f) = vf {
-        a.extend(["-vf".into(), f.clone()]);
-    }
-    a
+/// Argumentos do codificador de vídeo segundo o códec, o codificador e a velocidade elixidos.
+fn enc_args(o: &VideoCompress, crf: Option<u8>, vkbps: Option<u32>, vf: &Option<String>) -> Vec<String> {
+    video_encode::args(&video_encode::Params {
+        codec: Codec::parse(&o.codec),
+        hw: Hw::parse(&o.encoder),
+        speed: Speed::of(&o.preset, o.compat),
+        compat: o.compat,
+        crf,
+        kbps: vkbps,
+        vf,
+    })
+}
+
+/// Se se poden facer dúas pasadas con estes axustes.
+fn passes_ok(o: &VideoCompress) -> bool {
+    video_encode::two_pass_ok(Codec::parse(&o.codec), Hw::parse(&o.encoder))
 }
 
 fn null_sink() -> &'static str {
@@ -429,8 +442,7 @@ pub fn estimate_video_bytes(input: &Path, o: &VideoCompress) -> Result<u64> {
     let start = ((s.duration - len) / 2.0).max(0.0);
     let tmp = std::env::temp_dir().join(format!("arquivos-do-trasno-estimacion-{}.mp4", uuid::Uuid::new_v4()));
     let mut args: Vec<std::ffi::OsString> = vec!["-ss".into(), start.to_string().into(), "-i".into(), input.as_os_str().to_owned(), "-t".into(), len.to_string().into()];
-    args.extend(x264_common(Some(crf), None, &filters(o)).into_iter().map(Into::into));
-    args.extend(compat_args(o).into_iter().map(Into::into));
+    args.extend(enc_args(o, Some(crf), None, &filters(o)).into_iter().map(Into::into));
     if s.has_audio {
         args.extend(["-c:a".into(), "aac".into(), "-b:a".into(), format!("{audio_kbps}k").into()]);
     } else {
@@ -464,15 +476,6 @@ fn filters(o: &VideoCompress) -> Option<String> {
     if f.is_empty() { None } else { Some(f.join(",")) }
 }
 
-/// Axustes de x264 que se engaden ao final (o último valor de cada opción gaña).
-fn compat_args(o: &VideoCompress) -> Vec<String> {
-    if o.compat {
-        ["-preset", "slow", "-profile:v", "high", "-level", "4.1"].iter().map(|s| s.to_string()).collect()
-    } else {
-        Vec::new()
-    }
-}
-
 pub fn compress_video(input: &Path, output: &Path, overwrite: bool, o: &VideoCompress) -> Result<PathBuf> {
     if !input.is_file() {
         return Err(EngineError::InputNotFound(input.to_path_buf()));
@@ -480,25 +483,27 @@ pub fn compress_video(input: &Path, output: &Path, overwrite: bool, o: &VideoCom
     ensure_distinct(&[input], output)?;
     let vf = filters(o);
     let audio_kbps = o.audio_kbps.clamp(32, 320);
-
-    if o.target_bytes.is_none() {
-        if let Some(vk) = o.video_kbps {
-            if !(50..=100_000).contains(&vk) {
-                return Err(EngineError::IntegrityCheck("O bitrate do vídeo non é válido.".into()));
-            }
-            let mut args = x264_common(None, Some(vk), &vf);
-            args.extend(compat_args(o));
-            args.extend(["-maxrate".into(), format!("{}k", vk * 3 / 2), "-bufsize".into(), format!("{}k", vk * 2)]);
-            args.extend(["-c:a".into(), "aac".into(), "-b:a".into(), format!("{audio_kbps}k"), "-movflags".into(), "+faststart".into()]);
-            return ffmpeg::convert_media(input, output, overwrite, &args);
+    let two = passes_ok(o);
+    if let Some(vk) = o.video_kbps {
+        if o.target_bytes.is_none() && !(50..=100_000).contains(&vk) {
+            return Err(EngineError::IntegrityCheck("O bitrate do vídeo non é válido.".into()));
         }
     }
-    let Some(target) = o.target_bytes else {
-        let mut args = x264_common(Some(o.crf), None, &vf);
-        args.extend(compat_args(o));
+    // Bitrate fixo en dúas pasadas: vai polo mesmo camiño que o tamaño máximo, pero sen límite de peso.
+    let fixed_two_pass = o.target_bytes.is_none() && o.video_kbps.is_some() && o.two_pass && two;
+
+    if o.target_bytes.is_none() && !fixed_two_pass {
+        let mut args;
+        if let Some(vk) = o.video_kbps {
+            args = enc_args(o, None, Some(vk), &vf);
+            args.extend(["-maxrate".into(), format!("{}k", vk * 3 / 2), "-bufsize".into(), format!("{}k", vk * 2)]);
+        } else {
+            args = enc_args(o, Some(o.crf), None, &vf);
+        }
         args.extend(["-c:a".into(), "aac".into(), "-b:a".into(), format!("{audio_kbps}k"), "-movflags".into(), "+faststart".into()]);
         return ffmpeg::convert_media(input, output, overwrite, &args);
-    };
+    }
+    let target = o.target_bytes.unwrap_or(u64::MAX);
 
     if output.exists() && !overwrite {
         return Err(EngineError::DestinationExists(output.to_path_buf()));
@@ -523,7 +528,10 @@ pub fn compress_video(input: &Path, output: &Path, overwrite: bool, o: &VideoCom
 
     let a_kbps = if s.has_audio { audio_kbps as f64 } else { 0.0 };
     // 3 % de marxe para o contedor.
-    let mut v_kbps = (target as f64 * 8.0 * 0.97 / s.duration) / 1000.0 - a_kbps;
+    let mut v_kbps = match o.video_kbps {
+        Some(vk) if o.target_bytes.is_none() => vk as f64,
+        _ => (target as f64 * 8.0 * 0.97 / s.duration) / 1000.0 - a_kbps,
+    };
     let mut result: Result<()> = Ok(());
     for attempt in 0..2 {
         if v_kbps < 30.0 {
@@ -533,35 +541,45 @@ pub fn compress_video(input: &Path, output: &Path, overwrite: bool, o: &VideoCom
             ));
         }
         let vk = v_kbps as u32;
-        let mut p1: Vec<std::ffi::OsString> = vec!["-i".into(), input.as_os_str().to_owned()];
-        p1.extend(x264_common(None, Some(vk), &vf).into_iter().map(Into::into));
-        p1.extend(compat_args(o).into_iter().map(Into::into));
-        p1.extend(["-pass".into(), "1".into(), "-passlogfile".into(), log.as_os_str().to_owned(), "-an".into(), "-f".into(), "null".into(), null_sink().into()]);
-        let mut p2: Vec<std::ffi::OsString> = vec!["-i".into(), input.as_os_str().to_owned()];
-        p2.extend(x264_common(None, Some(vk), &vf).into_iter().map(Into::into));
-        p2.extend(compat_args(o).into_iter().map(Into::into));
-        p2.extend(["-pass".into(), "2".into(), "-passlogfile".into(), log.as_os_str().to_owned()]);
-        if s.has_audio {
-            p2.extend(["-c:a".into(), "aac".into(), "-b:a".into(), format!("{audio_kbps}k").into()]);
+        let audio_args = |a: &mut Vec<std::ffi::OsString>| {
+            if s.has_audio {
+                a.extend(["-c:a".into(), "aac".into(), "-b:a".into(), format!("{audio_kbps}k").into()]);
+            } else {
+                a.push("-an".into());
+            }
+            if ext == "mp4" || ext == "mov" {
+                a.extend(["-movflags".into(), "+faststart".into()]);
+            }
+        };
+        if two {
+            let mut p1: Vec<std::ffi::OsString> = vec!["-i".into(), input.as_os_str().to_owned()];
+            p1.extend(enc_args(o, None, Some(vk), &vf).into_iter().map(Into::into));
+            p1.extend(["-pass".into(), "1".into(), "-passlogfile".into(), log.as_os_str().to_owned(), "-an".into(), "-f".into(), "null".into(), null_sink().into()]);
+            let mut p2: Vec<std::ffi::OsString> = vec!["-i".into(), input.as_os_str().to_owned()];
+            p2.extend(enc_args(o, None, Some(vk), &vf).into_iter().map(Into::into));
+            p2.extend(["-pass".into(), "2".into(), "-passlogfile".into(), log.as_os_str().to_owned()]);
+            audio_args(&mut p2);
+            p2.push(temp.as_os_str().to_owned());
+            ffmpeg::set_progress_phase(0.0, 0.5);
+            result = run_ffmpeg(&p1).and_then(|o| check_success(&o)).and_then(|_| {
+                ffmpeg::set_progress_phase(0.5, 0.5);
+                run_ffmpeg(&p2)
+            }).and_then(|o| check_success(&o));
+            ffmpeg::set_progress_phase(0.0, 1.0);
         } else {
-            p2.push("-an".into());
+            // Sen dúas pasadas (GPU, AV1): unha soa, con teito de bitrate para acercarse ao tamaño.
+            let mut p: Vec<std::ffi::OsString> = vec!["-i".into(), input.as_os_str().to_owned()];
+            p.extend(enc_args(o, None, Some(vk), &vf).into_iter().map(Into::into));
+            p.extend(["-maxrate".into(), format!("{}k", vk * 5 / 4).into(), "-bufsize".into(), format!("{}k", vk * 2).into()]);
+            audio_args(&mut p);
+            p.push(temp.as_os_str().to_owned());
+            result = run_ffmpeg(&p).and_then(|o| check_success(&o));
         }
-        if ext == "mp4" || ext == "mov" {
-            p2.extend(["-movflags".into(), "+faststart".into()]);
-        }
-        p2.push(temp.as_os_str().to_owned());
-
-        ffmpeg::set_progress_phase(0.0, 0.5);
-        result = run_ffmpeg(&p1).and_then(|o| check_success(&o)).and_then(|_| {
-            ffmpeg::set_progress_phase(0.5, 0.5);
-            run_ffmpeg(&p2)
-        }).and_then(|o| check_success(&o));
-        ffmpeg::set_progress_phase(0.0, 1.0);
         if result.is_err() {
             break;
         }
         let size = assert_non_empty_file(&temp).unwrap_or(0);
-        if size <= target || attempt == 1 {
+        if o.target_bytes.is_none() || size <= target || attempt == 1 {
             break;
         }
         // Pasouse: segunda tentativa cun pouco menos de bitrate.
@@ -578,7 +596,7 @@ pub fn compress_video(input: &Path, output: &Path, overwrite: bool, o: &VideoCom
             return Err(e);
         }
     };
-    if size > target {
+    if o.target_bytes.is_some() && size > target {
         cleanup();
         return Err(EngineError::IntegrityCheck(
             "Non conseguín baixar ese tamaño; proba con menos resolución ou cun límite maior.".into(),

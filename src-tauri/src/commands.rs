@@ -1104,6 +1104,10 @@ pub async fn compress_video(
     deinterlace: Option<u8>,
     compat: Option<bool>,
     dar: Option<String>,
+    codec: Option<String>,
+    preset: Option<String>,
+    encoder: Option<String>,
+    two_pass: Option<bool>,
 ) -> Result<String, String> {
     blocking(move || {
         let o = trasno_engine::compress::VideoCompress {
@@ -1115,6 +1119,10 @@ pub async fn compress_video(
             deinterlace: deinterlace.unwrap_or(0),
             compat: compat.unwrap_or(false),
             dar,
+            codec: codec.unwrap_or_default(),
+            preset: preset.unwrap_or_default(),
+            encoder: encoder.unwrap_or_default(),
+            two_pass: two_pass.unwrap_or(false),
         };
         trasno_engine::compress::compress_video(&PathBuf::from(input), &PathBuf::from(output), overwrite, &o)
             .map(|p| p.to_string_lossy().to_string())
@@ -1132,6 +1140,9 @@ pub async fn estimate_video(
     deinterlace: Option<u8>,
     compat: Option<bool>,
     dar: Option<String>,
+    codec: Option<String>,
+    preset: Option<String>,
+    encoder: Option<String>,
 ) -> Result<u64, String> {
     blocking(move || {
         let o = trasno_engine::compress::VideoCompress {
@@ -1141,11 +1152,20 @@ pub async fn estimate_video(
             deinterlace: deinterlace.unwrap_or(0),
             compat: compat.unwrap_or(false),
             dar,
+            codec: codec.unwrap_or_default(),
+            preset: preset.unwrap_or_default(),
+            encoder: encoder.unwrap_or_default(),
             ..Default::default()
         };
         trasno_engine::compress::estimate_video_bytes(&PathBuf::from(input), &o).map_err(to_err)
     })
     .await
+}
+
+/// Os códecs e codificadores (procesador e GPU) que funcionan neste equipo.
+#[tauri::command]
+pub async fn video_encoders() -> Result<Vec<trasno_engine::video_encode::EncoderInfo>, String> {
+    blocking(|| Ok(trasno_engine::video_encode::available())).await
 }
 
 // ------------------------------------------------------------ ferramentas PDF

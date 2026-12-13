@@ -18,6 +18,7 @@
   import { samePath, askPath, askDir } from "./shared";
   import Icon from "../Icon.svelte";
   import Slider from "../ui/Slider.svelte";
+  import Toggle from "../ui/Toggle.svelte";
   import NumberField from "../ui/NumberField.svelte";
   import PhotoMeta from "../ui/PhotoMeta.svelte";
   import SelectField from "../ui/SelectField.svelte";
@@ -37,12 +38,14 @@
 
   // Perfís de saída para vídeo: cada un fixa a calidade e os axustes de compatibilidade.
   // `deinterlace`: 0 non, 1 só se está entrelazado, 2 sempre (cadencia dobre, como facía o DV orixinal).
-  const PROFILES: Record<string, { label: string; hint?: string; v: { crf: number; maxHeight: number; audioKbps: number; deinterlace: number; compat: boolean } }> = {
-    universal: { label: "Universal optimizado", hint: "MP4 H.264 que abre en móbiles, televisións e navegadores.", v: { crf: 20, maxHeight: 0, audioKbps: 160, deinterlace: 1, compat: true } },
-    minidv: { label: "Mini DV a MP4 (sen perda visible)", hint: "Para cintas dixitalizadas en AVI/DV: desentrelaza e dá calidade moi alta.", v: { crf: 18, maxHeight: 0, audioKbps: 192, deinterlace: 2, compat: true } },
-    youtube: { label: "Para subir a YouTube", hint: "Calidade alta e MP4 con «faststart», o que recomenda YouTube. Non reduce a resolución.", v: { crf: 18, maxHeight: 0, audioKbps: 192, deinterlace: 1, compat: true } },
-    movil: { label: "Móbil e mensaxería", hint: "720p e calidade equilibrada, para WhatsApp ou correo.", v: { crf: 26, maxHeight: 720, audioKbps: 128, deinterlace: 1, compat: true } },
-    custom: { label: "Personalizado", v: { crf: 28, maxHeight: 0, audioKbps: 128, deinterlace: 0, compat: false } },
+  // Os perfís fixos usan H.264 co procesador e velocidade lenta (o que abre en todas partes); Personalizado deixa cambialo todo.
+  const ENC = { codec: "h264", preset: "slow", encoder: "cpu", twoPass: false };
+  const PROFILES: Record<string, { label: string; hint?: string; v: { crf: number; maxHeight: number; audioKbps: number; deinterlace: number; compat: boolean; codec: string; preset: string; encoder: string; twoPass: boolean } }> = {
+    universal: { label: "Universal optimizado", hint: "MP4 H.264 que abre en móbiles, televisións e navegadores.", v: { crf: 20, maxHeight: 0, audioKbps: 160, deinterlace: 1, compat: true, ...ENC } },
+    minidv: { label: "Mini DV a MP4 (sen perda visible)", hint: "Para cintas dixitalizadas en AVI/DV: desentrelaza e dá calidade moi alta.", v: { crf: 18, maxHeight: 0, audioKbps: 192, deinterlace: 2, compat: true, ...ENC } },
+    youtube: { label: "Para subir a YouTube", hint: "Calidade alta e MP4 con «faststart», o que recomenda YouTube. Non reduce a resolución.", v: { crf: 18, maxHeight: 0, audioKbps: 192, deinterlace: 1, compat: true, ...ENC } },
+    movil: { label: "Móbil e mensaxería", hint: "720p e calidade equilibrada, para WhatsApp ou correo.", v: { crf: 26, maxHeight: 720, audioKbps: 128, deinterlace: 1, compat: true, ...ENC } },
+    custom: { label: "Personalizado", v: { crf: 28, maxHeight: 0, audioKbps: 128, deinterlace: 0, compat: false, ...ENC, preset: "medium" } },
   };
   const initialProfile = isImage ? "custom" : "universal";
   // Opcións segundo a orientación do vídeo: en vertical, as proporcións «de pé».
@@ -63,6 +66,10 @@
     deinterlace: PROFILES[initialProfile].v.deinterlace,
     compat: PROFILES[initialProfile].v.compat,
     dar: "",
+    codec: PROFILES[initialProfile].v.codec,
+    preset: PROFILES[initialProfile].v.preset,
+    encoder: PROFILES[initialProfile].v.encoder,
+    twoPass: PROFILES[initialProfile].v.twoPass,
     crf: PROFILES[initialProfile].v.crf,
     maxHeight: PROFILES[initialProfile].v.maxHeight,
     audioKbps: PROFILES[initialProfile].v.audioKbps,
@@ -85,6 +92,14 @@
   let estimate: number | null = null;
   let results: { name: string; state: "agarda" | "feito" | "erro"; text?: string }[] = [];
 
+  // Se os axustes xa non son os do perfil, pasa a «Personalizado». Faise despois desta volta (non dentro dela): se non, `v` quedaba co perfil vello.
+  const leaveProfileIfChanged = () => {
+    const f = get(form);
+    if (isImage || f.profile === "custom") return;
+    const want = valuesOf(f.profile);
+    if (!want || keyOf(f) !== keyOf({ ...f, ...want })) form.update((x) => ({ ...x, profile: "custom" }));
+  };
+  $: if (!isImage && $form) queueMicrotask(leaveProfileIfChanged);
   $: v = $form;
   // Cada formato ten a súa calidade: en PNG, 100 é sen perdas (por defecto) e menos reduce a paleta de cores.
   const isPngExt = (ext: string) => engine.compressExt(ext) === "png";
@@ -116,17 +131,18 @@
   $: hasLossy = isImage && usable.some((f) => !isPngExt(f.ext));
   $: hasGif = isImage && usable.some((f) => f.ext.toLowerCase() === "gif");
   $: targetBytes = Math.max(1, Math.round((v.sizeValue || 1) * (UNITS.find((u) => u.id === v.unit)?.mult ?? 1)));
-  $: paramsKey = `${v.mode}|${v.quality}|${v.pngQuality}|${v.maxSide}|${v.crf}|${v.maxHeight}|${v.audioKbps}|${v.videoKbps}|${v.deinterlace}|${v.compat}|${v.dar}`;
+  $: paramsKey = `${v.mode}|${v.quality}|${v.pngQuality}|${v.maxSide}|${v.crf}|${v.maxHeight}|${v.audioKbps}|${v.videoKbps}|${v.deinterlace}|${v.compat}|${v.dar}|${v.codec}|${v.preset}|${v.encoder}`;
   $: invalidate(paramsKey);
   $: if (isImage && !multi && !allBlocked && v.mode === "quality") scheduleImageEstimate(paramsKey);
 
   // Ao escoller un perfil aplícanse os seus valores; despois pódese seguir afinando.
   // Os valores que definen un perfil. Se non coinciden cos do perfil elixido, o perfil pasa a «Personalizado».
-  const keyOf = (f: any) => JSON.stringify([f.mode, f.crf, f.maxHeight, f.audioKbps, f.deinterlace, f.compat, f.dar, f.mode === "bitrate" ? f.videoKbps : 0]);
+  const keyOf = (f: any) => JSON.stringify([f.mode, f.crf, f.maxHeight, f.audioKbps, f.deinterlace, f.compat, f.dar, f.codec, f.preset, f.encoder, f.mode === "bitrate" ? [f.videoKbps, f.twoPass] : 0]);
   const valuesOf = (id: string): Record<string, any> | null => {
     if (id.startsWith("user:")) {
       const mine = get(savedProfiles).find((x) => `user:${x.id}` === id);
-      return mine ? { ...mine.v } : null;
+      // Os perfís gardados antes dos códecs levan H.264 co procesador, que era o que facían.
+      return mine ? { codec: "h264", preset: mine.v.compat ? "slow" : "medium", encoder: "cpu", twoPass: false, ...mine.v } : null;
     }
     return PROFILES[id] && id !== "custom" ? { mode: "quality", dar: "", ...PROFILES[id].v } : null;
   };
@@ -134,10 +150,6 @@
   function pickProfile(id: string) {
     if (isImage) return;
     form.update((f) => ({ ...f, ...(valuesOf(id) ?? {}), profile: id }));
-  }
-  $: if (!isImage && v.profile !== "custom") {
-    const want = valuesOf(v.profile);
-    if (!want || keyOf(v) !== keyOf({ ...v, ...want })) form.update((x) => ({ ...x, profile: "custom" }));
   }
 
   // ---- perfís gardados polo usuario
@@ -150,7 +162,7 @@
     const id = Math.random().toString(36).slice(2, 9);
     savedProfiles.update((l) => [
       ...l,
-      { id, name, v: { mode: f.mode === "bitrate" ? "bitrate" : "quality", crf: f.crf, videoKbps: f.videoKbps, maxHeight: f.maxHeight, audioKbps: f.audioKbps, deinterlace: f.deinterlace, compat: f.compat, dar: f.dar } },
+      { id, name, v: { mode: f.mode === "bitrate" ? "bitrate" : "quality", crf: f.crf, videoKbps: f.videoKbps, maxHeight: f.maxHeight, audioKbps: f.audioKbps, deinterlace: f.deinterlace, compat: f.compat, dar: f.dar, codec: f.codec, preset: f.preset, encoder: f.encoder, twoPass: f.twoPass } },
     ]);
     form.update((x) => ({ ...x, profile: `user:${id}` }));
     toast(tr("Perfil «{name}» gardado.", { name }));
@@ -168,6 +180,34 @@
   $: imageValues = { ...(hasLossy ? { quality: v.quality } : {}), ...(hasPng ? { pngQuality: v.pngQuality } : {}) };
   $: imageLevels = IMAGE_LEVELS.map((l) => ({ id: l.id, label: $t(l.label), detail: `${l.q} %`, hint: $t(l.hint), values: { ...(hasLossy ? { quality: l.q } : {}), ...(hasPng ? { pngQuality: l.q } : {}) } }));
   $: videoLevels = VIDEO_LEVELS.map((l) => ({ id: String(l.crf), label: $t(l.label), detail: `CRF ${l.crf}`, hint: $t(l.hint), values: { crf: l.crf } }));
+
+  // Códecs e codificadores que o equipo sabe usar (o procesador e, se hai, a GPU). Mentres se proban, só H.264 co procesador.
+  const FALLBACK: engine.VideoEncoder[] = [{ codec: "h264", encoder: "cpu" }];
+  let encoders: engine.VideoEncoder[] = FALLBACK;
+  let probed = false;
+  onMount(() => {
+    if (isImage) return;
+    void engine.videoEncoders().then((l) => {
+      encoders = l.length ? l : FALLBACK;
+      probed = true;
+    });
+  });
+  const CODEC_NAMES: Record<string, string> = { h264: "H.264", h265: "H.265", av1: "AV1" };
+  const encoderName = (id: string, tt: (k: string) => string) => (id === "nvenc" ? tt("GPU NVIDIA") : id === "qsv" ? tt("GPU Intel") : id === "amf" ? tt("GPU AMD") : tt("Procesador"));
+  $: codecOptions = (["h264", "h265", "av1"] as const).filter((c) => encoders.some((e) => e.codec === c)).map((c) => ({ value: c, label: CODEC_NAMES[c] }));
+  $: encoderOptions = encoders.filter((e) => e.codec === v.codec).map((e) => ({ value: e.encoder, label: encoderName(e.encoder, $t) }));
+  // Un perfil gardado (ou un valor lembrado) pode pedir algo que este equipo non ten: volve ao que si.
+  $: if (!isImage && probed) {
+    if (!encoders.some((e) => e.codec === v.codec)) form.update((f) => ({ ...f, codec: "h264", encoder: "cpu" }));
+    else if (!encoders.some((e) => e.codec === v.codec && e.encoder === v.encoder)) form.update((f) => ({ ...f, encoder: "cpu" }));
+  }
+  $: speedOptions = [
+    { value: "fast", label: $t("Rápida") },
+    { value: "medium", label: $t("Equilibrada") },
+    { value: "slow", label: $t("Lenta") },
+  ];
+  // O procesador con H.264 ou H.265 é o único que sabe repartir o bitrate en dúas pasadas.
+  $: canTwoPass = v.encoder === "cpu" && (v.codec === "h264" || v.codec === "h265");
 
   let lastKey = "";
   function invalidate(key: string) {
@@ -193,7 +233,7 @@
   async function estimateVideo() {
     estimating = true;
     try {
-      estimate = await engine.estimateVideo(first.path, v.crf, v.maxHeight || undefined, v.audioKbps, { deinterlace: v.deinterlace, compat: v.compat, dar: v.dar });
+      estimate = await engine.estimateVideo(first.path, v.crf, v.maxHeight || undefined, v.audioKbps, { deinterlace: v.deinterlace, compat: v.compat, dar: v.dar, codec: v.codec, preset: v.preset, encoder: v.encoder });
     } catch (e) {
       job.say(false, errText(e));
     } finally {
@@ -228,6 +268,10 @@
         deinterlace: v.deinterlace as 0 | 1 | 2,
         compat: v.compat,
         dar: v.dar || undefined,
+        codec: v.codec,
+        preset: v.preset,
+        encoder: v.encoder,
+        twoPass: v.twoPass,
       },
       overwrite,
     );
@@ -370,6 +414,37 @@
       <Slider label={$t("Bitrate de audio")} unit="kbps" min={48} max={256} step={8} bind:value={$form.audioKbps} def={form.defaults.audioKbps} />
     {/if}
   </div>
+
+  {#if !isImage}
+    <div class="group">
+      <SelectField
+        label={$t("Códec")}
+        bind:value={$form.codec}
+        options={codecOptions}
+        def={form.defaults.codec}
+        hint={$t("H.264 abre en todas partes. H.265 e AV1 pesan menos coa mesma calidade, pero non os len todos os aparellos.")}
+      />
+      <SelectField
+        label={$t("Velocidade")}
+        bind:value={$form.preset}
+        options={speedOptions}
+        def={form.defaults.preset}
+        hint={$t("Máis lenta: pesa menos coa mesma calidade.")}
+      />
+      {#if encoderOptions.length > 1}
+        <SelectField
+          label={$t("Codificador")}
+          bind:value={$form.encoder}
+          options={encoderOptions}
+          def={form.defaults.encoder}
+          hint={$t("A GPU codifica moito máis rápido, pero pesa algo máis coa mesma calidade.")}
+        />
+      {/if}
+      {#if v.mode === "bitrate"}
+        <Toggle label={$t("Dúas pasadas")} bind:checked={$form.twoPass} disabled={!canTwoPass} hint={$t("Reparte o bitrate segundo o que pida cada escena. Só co procesador, en H.264 e H.265.")} />
+      {/if}
+    </div>
+  {/if}
 
   {#if !multi && !allBlocked}
     <div class="estimate">

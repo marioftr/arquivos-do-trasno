@@ -151,6 +151,7 @@ pub fn run() {
             commands::expand_paths,
             explorer::open_in_app,
             commands::estimate_video,
+            commands::video_encoders,
             commands::pdf_watermark_text,
             commands::pdf_page_numbers,
             commands::pdf_stamp_image,

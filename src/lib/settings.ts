@@ -165,6 +165,11 @@ export interface ProfileValues {
   deinterlace: number;
   compat: boolean;
   dar: string;
+  /** Códec, velocidade e codificador: os perfís gardados antes de poder elixilos non os levan (H.264 co procesador). */
+  codec?: string;
+  preset?: string;
+  encoder?: string;
+  twoPass?: boolean;
 }
 export interface SavedProfile {
   id: string;
@@ -190,7 +195,7 @@ savedProfiles.subscribe((l) => {
 });
 /** Resumo curto dos axustes dun perfil, para amosalo en listas. */
 export function summaryOf(v: ProfileValues): string {
-  const bits = [v.mode === "bitrate" ? `${v.videoKbps} kbps` : `CRF ${v.crf}`, v.maxHeight ? `${v.maxHeight}p` : "", `${v.audioKbps} kbps audio`, v.deinterlace === 2 ? "yadif×2" : v.deinterlace === 1 ? "yadif" : "", v.dar ? v.dar.replace("/", ":") : ""];
+  const bits = [v.mode === "bitrate" ? `${v.videoKbps} kbps` : `CRF ${v.crf}`, v.maxHeight ? `${v.maxHeight}p` : "", `${v.audioKbps} kbps audio`, v.deinterlace === 2 ? "yadif×2" : v.deinterlace === 1 ? "yadif" : "", v.dar ? v.dar.replace("/", ":") : "", v.codec && v.codec !== "h264" ? (v.codec === "h265" ? "H.265" : "AV1") : "", v.encoder && v.encoder !== "cpu" ? "GPU" : ""];
   return bits.filter(Boolean).join(" · ");
 }
 export function openSettings(tab: SettingsTab = "general") {

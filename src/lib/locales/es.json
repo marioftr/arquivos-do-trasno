@@ -2657,5 +2657,16 @@
   "Tamaño da letra": "Tamaño de la letra",
   "Primeiro, o tamaño da letra: elixe o que che resulte máis cómodo de ler. Despois podes cambialo en Axustes.": "Primero, el tamaño de la letra: elige el que te resulte más cómodo de leer. Después puedes cambiarlo en Ajustes.",
   "Así se ve o texto da app.": "Así se ve el texto de la app.",
-  "Agora o tema: claro, escuro ou o do sistema. Tamén o podes cambiar despois en Axustes.": "Ahora el tema: claro, oscuro o el del sistema. También puedes cambiarlo después en Ajustes."
+  "Agora o tema: claro, escuro ou o do sistema. Tamén o podes cambiar despois en Axustes.": "Ahora el tema: claro, oscuro o el del sistema. También puedes cambiarlo después en Ajustes.",
+  "H.264 abre en todas partes. H.265 e AV1 pesan menos coa mesma calidade, pero non os len todos os aparellos.": "H.264 abre en todas partes. H.265 y AV1 pesan menos con la misma calidad, pero no todos los aparatos los leen.",
+  "Máis lenta: pesa menos coa mesma calidade.": "Más lenta: pesa menos con la misma calidad.",
+  "Codificador": "Codificador",
+  "A GPU codifica moito máis rápido, pero pesa algo máis coa mesma calidade.": "La GPU codifica mucho más rápido, pero pesa algo más con la misma calidad.",
+  "Dúas pasadas": "Dos pasadas",
+  "Reparte o bitrate segundo o que pida cada escena. Só co procesador, en H.264 e H.265.": "Reparte el bitrate según lo que pida cada escena. Solo con el procesador, en H.264 y H.265.",
+  "Lenta": "Lenta",
+  "Procesador": "Procesador",
+  "GPU NVIDIA": "GPU NVIDIA",
+  "GPU Intel": "GPU Intel",
+  "GPU AMD": "GPU AMD"
 }

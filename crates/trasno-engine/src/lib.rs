@@ -49,6 +49,7 @@ pub mod subtitles;
 pub mod tools_install;
 pub mod transcribe;
 pub mod torrent;
+pub mod video_encode;
 pub mod ytdlp;
 
 pub use error::{EngineError, Result};

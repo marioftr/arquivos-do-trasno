@@ -518,6 +518,14 @@ export interface VideoCompressOpts {
   deinterlace?: 0 | 1 | 2;
   compat?: boolean;
   dar?: string;
+  /** «h264» (por defecto), «h265» ou «av1». */
+  codec?: string;
+  /** «fast», «medium» ou «slow»; baleiro: a do perfil. */
+  preset?: string;
+  /** «cpu» (por defecto), «nvenc», «qsv» ou «amf». */
+  encoder?: string;
+  /** Bitrate fixo en dúas pasadas (só H.264 e H.265 co procesador). */
+  twoPass?: boolean;
 }
 
 export async function compressVideo(input: string, output: string, o: VideoCompressOpts, overwrite = false): Promise<string> {
@@ -533,7 +541,24 @@ export async function compressVideo(input: string, output: string, o: VideoCompr
     deinterlace: o.deinterlace ?? null,
     compat: o.compat ?? null,
     dar: o.dar ?? null,
+    codec: o.codec ?? null,
+    preset: o.preset ?? null,
+    encoder: o.encoder ?? null,
+    twoPass: o.twoPass ?? null,
   });
+}
+
+/** Un códec que o equipo sabe codificar e co que (procesador ou GPU). */
+export interface VideoEncoder {
+  codec: "h264" | "h265" | "av1";
+  encoder: "cpu" | "nvenc" | "qsv" | "amf";
+}
+
+let encodersCache: Promise<VideoEncoder[]> | null = null;
+/** Os codificadores que funcionan neste equipo (probados unha vez e lembrados). Sen ffmpeg, baleiro. */
+export function videoEncoders(fresh = false): Promise<VideoEncoder[]> {
+  if (!encodersCache || fresh) encodersCache = call<VideoEncoder[]>("video_encoders", {}).catch(() => []);
+  return encodersCache;
 }
 
 export async function estimateVideo(
@@ -541,9 +566,9 @@ export async function estimateVideo(
   crf: number,
   maxHeight: number | undefined,
   audioKbps: number,
-  extra: { deinterlace?: number; compat?: boolean; dar?: string } = {},
+  extra: { deinterlace?: number; compat?: boolean; dar?: string; codec?: string; preset?: string; encoder?: string } = {},
 ): Promise<number> {
-  return call("estimate_video", { input, crf, maxHeight: maxHeight ?? null, audioKbps, deinterlace: extra.deinterlace ?? null, compat: extra.compat ?? null, dar: extra.dar || null });
+  return call("estimate_video", { input, crf, maxHeight: maxHeight ?? null, audioKbps, deinterlace: extra.deinterlace ?? null, compat: extra.compat ?? null, dar: extra.dar || null, codec: extra.codec || null, preset: extra.preset || null, encoder: extra.encoder || null });
 }
 
 // ------------------------------------------------------------ ferramentas PDF

@@ -28,7 +28,7 @@ Formatos de entrada: MP4, MKV, MOV, AVI, WebM, FLV, WMV, MPG/MPEG, GIF e TS (MPE
 
 | Pestana | Que fai |
 |---|---|
-| Converter | A MP4 con perfís de saída (Universal, Mini DV, YouTube, móbil e os propios) ou a outro formato; GIF e WebP animado. |
+| Converter | A MP4 con perfís de saída (Universal, Mini DV, YouTube, móbil e os propios) ou a outro formato; GIF e WebP animado. Cada perfil leva códec (H.264, H.265 ou AV1), velocidade (rápida, equilibrada, lenta) e codificador: o procesador ou, se o equipo a ten, a GPU (NVIDIA NVENC, Intel Quick Sync, AMD AMF; só se amosan as que funcionan). En «Por bitrate», dúas pasadas (procesador con H.264 ou H.265); o tamaño máximo usa dúas pasadas onde se pode. A calidade (CRF) é a mesma escala en todos os códecs. |
 | Editar | Cortar, velocidade, esvaecer, volume. |
 | Son | Axustes (volume, igualar volume, quitar ruído, graves e agudos, eco, dar volta ao son, quitar son) e Silencios (cortar pausas). |
 | Restaurar | Estabilizar, quitar ruído, nitidez, desentrelazar, parpadeo e cor; «Ver orixinal» para comparar. |
