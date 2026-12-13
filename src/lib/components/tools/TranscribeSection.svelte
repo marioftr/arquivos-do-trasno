@@ -7,10 +7,11 @@
   import { fileNameOf, formatClock, TRASNO, fallo, listo } from "../../formats";
   import { t, tr } from "../../i18n";
   import { createForm, useForm } from "../../forms";
-  import { createJob } from "../../job";
+  import { createJob, reportProgress } from "../../job";
   import { tools } from "../../settings";
   import { WHISPER_MODELS, missingOf, type Need } from "../../models";
   import { askOutput } from "./shared";
+  import type { Lang } from "../../mt";
   import Segmented from "../ui/Segmented.svelte";
   import SelectField from "../ui/SelectField.svelte";
   import Toggle from "../ui/Toggle.svelte";
@@ -45,7 +46,16 @@
   /** Idiomas aos que se pode traducir. Whisper traduce a voz directamente, pero só ao inglés. */
   const TARGETS = [{ code: "en", name: "English" }];
 
-  const form = createForm({ model: "whisper-small" as engine.ModelId, language: "auto", format: "srt", translate: false, target: "en", shortLines: true }, undefined, "transcribe|" + file.path);
+  /** Idiomas aos que se traducen os subtítulos despois (Opus-MT románico: galego, español, catalán e inglés). */
+  const SUB_TARGETS: { code: string; mt: Lang; name: string }[] = [
+    { code: "gl", mt: "glg", name: "Galego" },
+    { code: "es", mt: "spa", name: "Español" },
+    { code: "en", mt: "eng", name: "English" },
+    { code: "ca", mt: "cat", name: "Català" },
+  ];
+  const mtOf = (code: string | null): Lang | null => SUB_TARGETS.find((l) => l.code === code)?.mt ?? null;
+
+  const form = createForm({ model: "whisper-small" as engine.ModelId, language: "auto", format: "srt", translate: false, target: "en", shortLines: true, subTo: "" }, undefined, "transcribe|" + file.path);
   onMount(() => useForm(form));
 
   const job = createJob();
@@ -66,7 +76,25 @@
       await job.run(TRASNO.traballando, fallo("editando"), async () => {
         const r = await engine.transcribeMedia(file.path, out, options, true);
         const lang = f.language === "auto" && r.language ? ` ${tr("Idioma detectado: {lang}.", { lang: langName(r.language) })}` : "";
-        return `${listo()} ${fileNameOf(r.output_path)}\n${tr("Transcritos {time} de audio en {n} {n:frase|frases}.", { time: formatClock(r.duration, 0), n: r.segments })}${lang}`;
+        const head = `${listo()} ${fileNameOf(r.output_path)}\n${tr("Transcritos {time} de audio en {n} {n:frase|frases}.", { time: formatClock(r.duration, 0), n: r.segments })}${lang}`;
+        const to = SUB_TARGETS.find((l) => l.code === f.subTo);
+        if (!to || !srtLike) return head;
+        // Segunda parte: traducir os subtítulos que acaban de saír. Se a voz xa se traduciu ao inglés, parte do inglés.
+        const from = f.translate ? ("eng" as Lang) : mtOf(f.language === "auto" ? r.language : f.language);
+        if (!from) return `${head}\n${tr("Non sei traducir desde {lang}: deixei só a transcrición.", { lang: langName(r.language) || f.language })}`;
+        if (from === to.mt) return `${head}\n${tr("A voz xa está en {lang}: non fai falta traducir.", { lang: to.name })}`;
+        const texts = await engine.subtitleTexts(r.output_path);
+        const { translate } = await import("../../mt");
+        const lines = await translate(texts, from, to.mt, {
+          progress: (frac: number | null, label?: string) => {
+            if (frac !== null) reportProgress(frac);
+            if (label) job.text.set(label);
+          },
+        });
+        const dot = r.output_path.lastIndexOf(".");
+        const second = await engine.uniquePath(`${r.output_path.slice(0, dot)}-${to.code}${r.output_path.slice(dot)}`);
+        const done = await engine.subtitleReplaceTexts(r.output_path, second, lines, true);
+        return `${head}\n${listo()} ${fileNameOf(done)}\n${tr("Tradución automática: convén revisala antes de usala.")}`;
       });
     } catch (e) {
       job.say(false, `${fallo("editando")}\n${errText(e)}`);
@@ -102,6 +130,13 @@
       ]}
     />
     {#if srtLike}
+      <SelectField
+        label={$t("Traducir os subtítulos a")}
+        bind:value={$form.subTo}
+        def=""
+        options={[{ value: "", label: $t("Non traducir") }, ...SUB_TARGETS.map((l) => ({ value: l.code, label: l.name }))]}
+        hint={$t("Despois de transcribir, traduce os subtítulos e gárdaos noutro ficheiro co idioma no nome. É automática: convén revisala.")}
+      />
       <Toggle label={$t("Liñas curtas")} bind:checked={$form.shortLines} hint={$t("Parte as frases en liñas de ata 42 caracteres, máis cómodas como subtítulos.")} />
     {/if}
     <Toggle label={$t("Traducir")} bind:checked={$form.translate} hint={$t("Traduce a voz directamente, sen pasar polo texto orixinal. Funciona mellor cos modelos Equilibrada e Precisa.")} />

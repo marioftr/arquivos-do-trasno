@@ -2707,5 +2707,9 @@
   "Primeiro garda un fluxo na pestana Fluxo dunha imaxe ou dun vídeo.": "First save a flow in the Flow tab of an image or a video.",
   "Escoller fluxo…": "Choose flow…",
   "Vixiar o cartafol": "Watch the folder",
-  "Feito! Pasei {name} polo fluxo «{flow}» en {dir}: de {from} a {to}.": "Done! I ran {name} through the flow “{flow}” into {dir}: from {from} to {to}."
+  "Feito! Pasei {name} polo fluxo «{flow}» en {dir}: de {from} a {to}.": "Done! I ran {name} through the flow “{flow}” into {dir}: from {from} to {to}.",
+  "Traducir os subtítulos a": "Translate the subtitles to",
+  "Despois de transcribir, traduce os subtítulos e gárdaos noutro ficheiro co idioma no nome. É automática: convén revisala.": "After transcribing, translates the subtitles and saves them in another file with the language in the name. It is automatic: worth reviewing.",
+  "Non sei traducir desde {lang}: deixei só a transcrición.": "I can't translate from {lang}: I left only the transcript.",
+  "A voz xa está en {lang}: non fai falta traducir.": "The speech is already in {lang}: no need to translate."
 }

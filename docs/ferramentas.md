@@ -32,7 +32,7 @@ Formatos de entrada: MP4, MKV, MOV, AVI, WebM, FLV, WMV, MPG/MPEG, GIF e TS (MPE
 | Editar | Cortar, velocidade, esvaecer, volume. |
 | Son | Axustes (volume, igualar volume, quitar ruído, graves e agudos, eco, dar volta ao son, quitar son) e Silencios (cortar pausas). |
 | Restaurar | Estabilizar, quitar ruído, nitidez, desentrelazar, parpadeo e cor; «Ver orixinal» para comparar. |
-| Transcribir ⬇ | Voz a texto con whisper.cpp: subtítulos SRT ou VTT, ou texto; idioma, tres calidades e traducir (de momento só ao inglés: Whisper non traduce a outros idiomas). |
+| Transcribir ⬇ | Voz a texto con whisper.cpp: subtítulos SRT ou VTT, ou texto; idioma, tres calidades e traducir a voz (só ao inglés: é o que fai Whisper). Ademais, «Traducir os subtítulos a» (galego, español, English, català) encadea a transcrición coa tradución automática (Opus-MT) nun só paso e deixa dous ficheiros: o orixinal e o traducido (`-gl`, `-es`…). |
 | Subtítulos | Incrustar, queimar na imaxe ou extraer a ficheiro. |
 | Pistas | (Só MKV, WebM) Quitar, reordenar e renomear pistas con MKVToolNix. |
 | Extraer | Un fotograma (por instante ou o do visor) como imaxe, ou o audio. |

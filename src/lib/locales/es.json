@@ -2707,5 +2707,9 @@
   "Primeiro garda un fluxo na pestana Fluxo dunha imaxe ou dun vídeo.": "Primero guarda un flujo en la pestaña Flujo de una imagen o de un vídeo.",
   "Escoller fluxo…": "Elegir flujo…",
   "Vixiar o cartafol": "Vigilar la carpeta",
-  "Feito! Pasei {name} polo fluxo «{flow}» en {dir}: de {from} a {to}.": "¡Hecho! Pasé {name} por el flujo «{flow}» en {dir}: de {from} a {to}."
+  "Feito! Pasei {name} polo fluxo «{flow}» en {dir}: de {from} a {to}.": "¡Hecho! Pasé {name} por el flujo «{flow}» en {dir}: de {from} a {to}.",
+  "Traducir os subtítulos a": "Traducir los subtítulos a",
+  "Despois de transcribir, traduce os subtítulos e gárdaos noutro ficheiro co idioma no nome. É automática: convén revisala.": "Tras transcribir, traduce los subtítulos y los guarda en otro archivo con el idioma en el nombre. Es automática: conviene revisarla.",
+  "Non sei traducir desde {lang}: deixei só a transcrición.": "No sé traducir desde {lang}: dejé solo la transcripción.",
+  "A voz xa está en {lang}: non fai falta traducir.": "La voz ya está en {lang}: no hace falta traducir."
 }
