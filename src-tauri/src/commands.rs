@@ -511,6 +511,18 @@ pub async fn tags_write(input: String, output: String, overwrite: bool, tags: tr
     blocking(move || trasno_engine::music_tags::write_tags(&PathBuf::from(input), &PathBuf::from(output), overwrite, &tags, &cover).map_err(to_err)).await
 }
 
+/// Metadatos dun PDF: diccionario Info, XMP e idioma do catálogo.
+#[tauri::command]
+pub async fn pdf_meta_read(path: String) -> Result<trasno_engine::pdf_meta::PdfMeta, String> {
+    blocking(move || trasno_engine::pdf_meta::read_meta(&PathBuf::from(path)).map_err(to_err)).await
+}
+
+/// Garda unha copia do PDF cos metadatos novos.
+#[tauri::command]
+pub async fn pdf_meta_write(input: String, output: String, overwrite: bool, meta: trasno_engine::pdf_meta::PdfMeta) -> Result<String, String> {
+    blocking(move || trasno_engine::pdf_meta::write_meta(&PathBuf::from(input), &PathBuf::from(output), overwrite, &meta).map(|p| p.to_string_lossy().to_string()).map_err(to_err)).await
+}
+
 /// Resincroniza uns subtítulos (desprazamento, cadencia ou dous puntos) nun ficheiro novo.
 #[tauri::command]
 pub async fn retime_subtitle(input: String, output: String, overwrite: bool, shift_ms: i64, factor: f64) -> Result<trasno_engine::subtitles::RetimeReport, String> {

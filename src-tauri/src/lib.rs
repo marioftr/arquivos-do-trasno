@@ -85,6 +85,8 @@ pub fn run() {
             commands::cut_silence,
             commands::pdf_add_text_layer,
             commands::pdf_sanitize,
+            commands::pdf_meta_read,
+            commands::pdf_meta_write,
             commands::pdf_set_outline,
             commands::pdf_redact,
             commands::pdf_redact_plan,

@@ -56,7 +56,8 @@ Converter, Editar (cortar, velocidade, esvaecer, volume), Son (axustes e silenci
 | Comprimir e reparar | Comprimir (nivel e tamaño das imaxes) e Reparar. |
 | Seguridade | Protexer, Desbloquear, Limpar (metadatos, scripts, anexos, ligazóns, comentarios) e Tapar (zonas ou datos buscados: correos, teléfonos, IBAN e DNI; elimínase o contido de verdade). |
 | Recoñecer texto (OCR) | Facer pesquisable un PDF escaneado. |
-| Información | Datos do ficheiro. |
+| Metadatos | Ler e editar os datos do PDF nun ficheiro novo: Documento (título, autoría, asunto, palabras clave, creado con, convertido con), Idioma do catálogo e XMP (título, autoría, descrición, palabras clave e idioma; o que escriben Canva, Word ou Acrobat e que pode non coincidir co do documento). Só se tocan os campos que cambias; «Copiar do documento» iguala o XMP. |
+| Información | Datos do ficheiro; o Resumo leva título e idioma e a vista Avanzada o XMP completo. |
 
 Varios PDF xuntos: Unir.
 

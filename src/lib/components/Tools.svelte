@@ -27,6 +27,7 @@
   import RestoreImageSection from "./tools/RestoreImageSection.svelte";
   import ResizeSection from "./tools/ResizeSection.svelte";
   import FlowSection from "./tools/FlowSection.svelte";
+  import PdfMetaSection from "./tools/PdfMetaSection.svelte";
   import StitchSection from "./tools/StitchSection.svelte";
   import SliceSection from "./tools/SliceSection.svelte";
   import TagsSection from "./tools/TagsSection.svelte";
@@ -93,6 +94,7 @@
               tab("optimize", "Comprimir e reparar"),
               tab("security", "Seguridade"),
               tab("ocr", "Recoñecer texto (OCR)"),
+              tab("pdfmeta", "Metadatos"),
               tab("info", "Información"),
             ]
           : SUBTITLE_EXTS.includes(first?.ext ?? "")
@@ -267,6 +269,8 @@
           <RestoreImageSection {selection} />
         {:else if current === "restore" && first && category === "video"}
           <RestoreSection file={first} />
+        {:else if current === "pdfmeta" && first && isPdf}
+          <PdfMetaSection file={first} />
         {:else if current === "tags" && first && category === "audio"}
           <TagsSection file={first} />
         {:else if current === "sound" && mode === "silence" && first}

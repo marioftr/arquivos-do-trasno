@@ -83,7 +83,7 @@ export default {
     c.ok(tabs.includes("Completar") && tabs.includes("Seguridade"), "o PDF ten as pestanas Completar e Seguridade", tabs.join(","));
     c.ok(!tabs.includes("Formulario") && !tabs.includes("Anexos"), "Formulario e Anexos xa non son pestanas soltas", tabs.join(","));
     c.ok(tabs.indexOf("Completar") < tabs.indexOf("Marcas"), "Completar vai por riba de Marcas", tabs.join(","));
-    c.ok(tabs.indexOf("Recoñecer texto (OCR)") === tabs.length - 2 && tabs[tabs.length - 1] === "Información", "Recoñecer texto vai xusto antes de Información", tabs.join(","));
+    c.ok(tabs.indexOf("Recoñecer texto (OCR)") === tabs.length - 3 && tabs[tabs.length - 2] === "Metadatos" && tabs[tabs.length - 1] === "Información", "Recoñecer texto, Metadatos e Información van ao final, por esa orde", tabs.join(","));
 
     // ---- Markdown
     await app.click("Converter");

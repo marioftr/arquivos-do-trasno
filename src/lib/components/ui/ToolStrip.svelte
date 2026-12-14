@@ -14,6 +14,7 @@
     sound: "volume",
     view: "cube",
     tags: "tag",
+    pdfmeta: "tag",
     restore: "sparkles",
     subtitles: "type",
     annotate: "pencil",

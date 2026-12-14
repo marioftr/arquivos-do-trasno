@@ -653,6 +653,26 @@ export const pdfAddTextLayer = (input: string, output: string, pages: { page: nu
 // ---- PDF: limpar, índice, tapar e formularios
 export interface SanitizeOptions { metadata: boolean; scripts: boolean; attachments: boolean; links: boolean; comments: boolean }
 export interface SanitizeReport { output_path: string; metadata: number; scripts: number; attachments: number; links: number; comments: number }
+/** Metadatos dun PDF: Info (título, autoría…), XMP e idioma do catálogo. */
+export interface PdfMeta {
+  title: string;
+  author: string;
+  subject: string;
+  keywords: string;
+  creator: string;
+  producer: string;
+  language: string;
+  xmp_title: string;
+  xmp_author: string;
+  xmp_description: string;
+  xmp_language: string;
+  xmp_keywords: string;
+  created: string;
+  modified: string;
+  has_xmp: boolean;
+}
+export const pdfMetaRead = (path: string): Promise<PdfMeta> => call("pdf_meta_read", { path });
+export const pdfMetaWrite = (input: string, output: string, meta: PdfMeta, overwrite = false): Promise<string> => call("pdf_meta_write", { input, output, overwrite, meta });
 export const pdfSanitize = (input: string, output: string, options: SanitizeOptions, overwrite = false): Promise<SanitizeReport> => call("pdf_sanitize", { input, output, overwrite, options });
 export interface OutlineEntry { title: string; page: number; level: number }
 export const pdfSetOutline = (input: string, output: string, entries: OutlineEntry[], overwrite = false): Promise<string> => call("pdf_set_outline", { input, output, overwrite, entries });

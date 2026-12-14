@@ -19,6 +19,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.2.9",
+    date: "2026-12-14",
+    title: {
+      gl: "Metadatos de PDF",
+      es: "Metadatos de PDF",
+      en: "PDF metadata",
+    },
+    changes: [
+      { kind: "new", gl: "Os PDF teñen unha pestana «Metadatos» para ler e editar o título, a autoría, as palabras clave, o idioma e o XMP (o que escriben Canva, Word ou Acrobat), nun ficheiro novo.", es: "Los PDF tienen una pestaña «Metadatos» para leer y editar el título, la autoría, las palabras clave, el idioma y el XMP (lo que escriben Canva, Word o Acrobat), en un archivo nuevo.", en: "PDFs have a “Metadata” tab to read and edit the title, author, keywords, language and XMP (what Canva, Word or Acrobat write), into a new file." },
+      { kind: "better", gl: "A información do PDF amosa o título e o idioma no resumo, e o idioma do catálogo e o XMP completo na vista avanzada.", es: "La información del PDF muestra el título y el idioma en el resumen, y el idioma del catálogo y el XMP completo en la vista avanzada.", en: "PDF information shows the title and language in the summary, and the catalog language and full XMP in the advanced view." },
+    ],
+  },
+  {
     version: "0.2.8",
     date: "2026-12-14",
     title: {

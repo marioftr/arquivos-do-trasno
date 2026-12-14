@@ -2723,5 +2723,22 @@
   "Vídeos á vez": "Vídeos a la vez",
   "Vídeos dun lote que se codifican á vez. Cada un xa usa moitos núcleos: máis de un só serve se hai procesador de sobra. Automático: 1.": "Vídeos de un lote que se codifican a la vez. Cada uno ya usa muchos núcleos: más de uno solo sirve si sobra procesador. Automático: 1.",
   "Mentres a app está aberta, cada ficheiro novo do cartafol pasa polos pasos dun fluxo e o resultado vai a «{out}». O que xa había non se toca.": "Mientras la app está abierta, cada archivo nuevo de la carpeta pasa por los pasos de un flujo y el resultado va a «{out}». Lo que ya había no se toca.",
-  "Primeiro crea un fluxo (varios pasos seguidos) na pestana Fluxo dunha imaxe ou dun vídeo.": "Primero crea un flujo (varios pasos seguidos) en la pestaña Flujo de una imagen o de un vídeo."
+  "Primeiro crea un fluxo (varios pasos seguidos) na pestana Fluxo dunha imaxe ou dun vídeo.": "Primero crea un flujo (varios pasos seguidos) en la pestaña Flujo de una imagen o de un vídeo.",
+  "Lendo os metadatos…": "Leyendo los metadatos…",
+  "Metadatos": "Metadatos",
+  "Datos clásicos do PDF. Case todos os lectores amosan o título que hai aquí.": "Datos clásicos del PDF. Casi todos los lectores muestran el título de aquí.",
+  "Idioma do documento, como es-ES, en-GB ou gl-ES. Léno os lectores de pantalla e os navegadores.": "Idioma del documento, como es-ES, en-GB o gl-ES. Lo leen los lectores de pantalla y los navegadores.",
+  "Idioma do documento": "Idioma del documento",
+  "Copia dos datos noutro formato, que len Acrobat e outros programas. Canva e Word escríbena á parte: pode non coincidir.": "Copia de los datos en otro formato, que leen Acrobat y otros programas. Canva y Word la escriben aparte: puede no coincidir.",
+  "Título (XMP)": "Título (XMP)",
+  "Autoría (XMP)": "Autoría (XMP)",
+  "Descrición (XMP)": "Descripción (XMP)",
+  "Palabras clave (XMP)": "Palabras clave (XMP)",
+  "Idioma (XMP)": "Idioma (XMP)",
+  "Copiar do documento": "Copiar del documento",
+  "Gardar metadatos": "Guardar metadatos",
+  "Idioma (catálogo)": "Idioma (catálogo)",
+  "Idioma e XMP": "Idioma y XMP",
+  "XMP completo": "XMP completo",
+  "XMP": "XMP"
 }

@@ -2723,5 +2723,22 @@
   "Vídeos á vez": "Videos at once",
   "Vídeos dun lote que se codifican á vez. Cada un xa usa moitos núcleos: máis de un só serve se hai procesador de sobra. Automático: 1.": "Videos of a batch encoded at once. Each one already uses many cores: more than one only helps with spare CPU. Automatic: 1.",
   "Mentres a app está aberta, cada ficheiro novo do cartafol pasa polos pasos dun fluxo e o resultado vai a «{out}». O que xa había non se toca.": "While the app is open, each new file in the folder goes through the steps of a flow and the result goes to “{out}”. What was already there is left alone.",
-  "Primeiro crea un fluxo (varios pasos seguidos) na pestana Fluxo dunha imaxe ou dun vídeo.": "First create a flow (several steps in a row) in the Flow tab of an image or a video."
+  "Primeiro crea un fluxo (varios pasos seguidos) na pestana Fluxo dunha imaxe ou dun vídeo.": "First create a flow (several steps in a row) in the Flow tab of an image or a video.",
+  "Lendo os metadatos…": "Reading the metadata…",
+  "Metadatos": "Metadata",
+  "Datos clásicos do PDF. Case todos os lectores amosan o título que hai aquí.": "Classic PDF data. Almost every reader shows the title from here.",
+  "Idioma do documento, como es-ES, en-GB ou gl-ES. Léno os lectores de pantalla e os navegadores.": "Document language, like es-ES, en-GB or gl-ES. Screen readers and browsers read it.",
+  "Idioma do documento": "Document language",
+  "Copia dos datos noutro formato, que len Acrobat e outros programas. Canva e Word escríbena á parte: pode non coincidir.": "A copy of the data in another format, read by Acrobat and other programs. Canva and Word write it separately: it may not match.",
+  "Título (XMP)": "Title (XMP)",
+  "Autoría (XMP)": "Author (XMP)",
+  "Descrición (XMP)": "Description (XMP)",
+  "Palabras clave (XMP)": "Keywords (XMP)",
+  "Idioma (XMP)": "Language (XMP)",
+  "Copiar do documento": "Copy from document",
+  "Gardar metadatos": "Save metadata",
+  "Idioma (catálogo)": "Language (catalog)",
+  "Idioma e XMP": "Language and XMP",
+  "XMP completo": "Full XMP",
+  "XMP": "XMP"
 }

@@ -248,7 +248,17 @@ pub fn describe_pdf(path: &Path) -> Result<Info> {
     match lopdf::Document::load(path) {
         Ok(doc) => {
             let pages = doc.get_pages();
+            let m = crate::pdf_meta::meta_of(&doc);
             let mut page_rows = vec![row("Páxinas", pages.len().to_string()), x("Versión do PDF", doc.version.clone())];
+            // O título e o idioma tamén van no resumo: os lectores amosan un ou outro segundo de onde o lean (Info, XMP ou catálogo).
+            let title = if m.title.trim().is_empty() { m.xmp_title.clone() } else { m.title.clone() };
+            if !title.trim().is_empty() {
+                page_rows.push(row("Título", title));
+            }
+            let lang = if m.language.trim().is_empty() { m.xmp_language.clone() } else { m.language.clone() };
+            if !lang.trim().is_empty() {
+                page_rows.push(row("Idioma", lang));
+            }
             // tamaño da primeira páxina
             if let Some((_, id)) = pages.iter().next() {
                 if let Ok(d) = doc.get_dictionary(*id) {
@@ -284,6 +294,29 @@ pub fn describe_pdf(path: &Path) -> Result<Info> {
             }
             if !meta.is_empty() {
                 summary.push(group("Datos do documento", meta));
+            }
+            // Idioma do catálogo e paquete XMP: son sitios distintos do `Info` e cada lector mira o seu.
+            let mut xmp_rows = Vec::new();
+            for (label, v) in [
+                ("Idioma (catálogo)", &m.language),
+                ("Título (XMP)", &m.xmp_title),
+                ("Autoría (XMP)", &m.xmp_author),
+                ("Descrición (XMP)", &m.xmp_description),
+                ("Idioma (XMP)", &m.xmp_language),
+                ("Palabras clave (XMP)", &m.xmp_keywords),
+            ] {
+                if !v.trim().is_empty() {
+                    xmp_rows.push(x(label, v.clone()));
+                }
+            }
+            if !xmp_rows.is_empty() {
+                summary.push(group("Idioma e XMP", xmp_rows));
+            }
+            if let Some(xmp) = crate::pdf_meta::read_xmp(path) {
+                let props = crate::pdf_meta::xmp_properties(&xmp);
+                if !props.is_empty() {
+                    advanced.push(group("XMP completo", props));
+                }
             }
             let images = doc.objects.values().filter(|o| matches!(o, lopdf::Object::Stream(s) if s.dict.get(b"Subtype").ok().and_then(|x| x.as_name().ok()) == Some(b"Image"))).count();
             let has = |k: &[u8]| doc.catalog().ok().is_some_and(|c| c.has(k));

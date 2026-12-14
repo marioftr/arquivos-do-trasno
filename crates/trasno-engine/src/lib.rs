@@ -36,6 +36,7 @@ pub mod model3d;
 pub mod music_tags;
 pub mod office;
 pub mod pdf;
+pub mod pdf_meta;
 pub mod pdf_more;
 pub mod pdf_redact;
 pub mod pdf_tools;
