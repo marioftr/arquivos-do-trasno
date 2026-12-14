@@ -19,6 +19,20 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.2.8",
+    date: "2026-12-14",
+    title: {
+      gl: "Explicacións máis claras e lotes por tipo",
+      es: "Explicaciones más claras y lotes por tipo",
+      en: "Clearer explanations and per-type batches",
+    },
+    changes: [
+      { kind: "better", gl: "«Buscar actualizacións» só busca: se hai versión nova, ofrece o botón «Descargar e instalar».", es: "«Buscar actualizaciones» solo busca: si hay versión nueva, ofrece el botón «Descargar e instalar».", en: "“Check for updates” only checks: if there is a new version, it offers a “Download and install” button." },
+      { kind: "better", gl: "Axustes → Lotes ten «Imaxes á vez» e «Vídeos á vez» por separado.", es: "Ajustes → Lotes tiene «Imágenes a la vez» y «Vídeos a la vez» por separado.", en: "Settings → Batches has separate “Images at once” and “Videos at once”." },
+      { kind: "better", gl: "Códec, velocidade de compresión e «Codificar con» ao comprimir vídeo explican mellor o que fan, e a pestana Fluxo ten icona propia.", es: "Códec, velocidad de compresión y «Codificar con» al comprimir vídeo explican mejor lo que hacen, y la pestaña Flujo tiene icono propio.", en: "Codec, compression speed and “Encode with” in video compression explain better what they do, and the Flow tab has its own icon." },
+    ],
+  },
+  {
     version: "0.2.7",
     date: "2026-12-13",
     title: {

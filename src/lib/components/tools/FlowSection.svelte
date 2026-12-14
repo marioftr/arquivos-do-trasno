@@ -151,7 +151,6 @@
     </label>
   </div>
 
-  <p class="muted lead">{$t("Pasos, de arriba abaixo. O resultado de cada un pasa ao seguinte.")}</p>
   <ol class="steps">
     {#each steps as s, i (i + s.t)}
       <li class="step">
@@ -213,7 +212,6 @@
 </div>
 
 <style>
-  .lead { margin: 0; font-size: var(--fs-sm); }
   .nm { display: flex; flex-direction: column; gap: 0.2rem; }
   .lab { font-size: var(--fs-sm); color: var(--text-muted); }
   .nm input { height: var(--control-h); background: var(--bg-input); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 0.6rem; font: inherit; }

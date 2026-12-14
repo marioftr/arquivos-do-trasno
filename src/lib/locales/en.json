@@ -2718,7 +2718,6 @@
   "Codificar con": "Encode with",
   "Procesador: máis compacto e vale en todos os equipos. GPU: moito máis rápido, pero pesa algo máis coa mesma calidade.": "CPU: more compact and works on every computer. GPU: much faster, but slightly larger at the same quality.",
   "Un fluxo son varios pasos que se aplican seguidos a cada ficheiro. Exemplo: redimensionar, comprimir e pasar a WebP. Gárdase só o resultado final.": "A flow is several steps applied one after another to each file. Example: resize, compress and convert to WebP. Only the final result is saved.",
-  "Pasos, de arriba abaixo. O resultado de cada un pasa ao seguinte.": "Steps, top to bottom. The result of each one goes to the next.",
   "Imaxes á vez": "Images at once",
   "Imaxes dun lote que se tratan á vez (tamén audio e documentos). Menos deixan o equipo libre; máis acaban antes. Automático: 3.": "Images of a batch handled at once (also audio and documents). Fewer leave the computer free; more finish sooner. Automatic: 3.",
   "Vídeos á vez": "Videos at once",
