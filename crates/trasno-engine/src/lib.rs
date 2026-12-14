@@ -19,6 +19,8 @@ pub mod animated;
 pub mod clipboard;
 pub mod compress;
 pub mod cutout;
+pub mod ebook;
+pub mod comic;
 pub mod edit_plan;
 pub mod error;
 pub mod ffmpeg;
@@ -164,6 +166,8 @@ pub fn convert_file(input: &Path, output: &Path, options: &ConvertOptions) -> Re
             match (in_ext.as_str(), out_ext.as_str()) {
                 (e, "pdf") if formats::PLAIN_TEXT_EXTS.contains(&e) => pdf::text_to_pdf(input, output, options.overwrite)?,
                 ("pdf", "txt") => pdf::pdf_to_text(input, output, options.overwrite)?,
+                ("cbz", "pdf") => comic::to_pdf(input, output, options.overwrite)?,
+                (a, b) if (ebook::BOOK_EXTS.contains(&a) && matches!(b, "txt" | "md" | "pdf" | "epub")) || (matches!(a, "txt" | "md" | "pdf") && b == "epub") => ebook::convert(input, output, options.overwrite)?,
                 (a, b) if subtitles::SUBTITLE_EXTS.contains(&a) && subtitles::SUBTITLE_EXTS.contains(&b) => subtitles::convert_subtitle(input, output, options.overwrite)?,
                 _ => {
                     return Err(EngineError::UnsupportedConversion {
@@ -219,7 +223,11 @@ pub fn suggested_targets(input: &Path) -> Vec<&'static str> {
         Category::Audio => formats::AUDIO_EXTS.to_vec(),
         Category::Video => formats::VIDEO_EXTS.iter().copied().filter(|e| !formats::VIDEO_INPUT_ONLY.contains(e)).collect(),
         Category::Documento => match formats::extension_of(input).as_deref() {
-            Some("pdf") => vec!["txt"],
+            Some("pdf") => vec!["txt", "epub"],
+            Some("epub") => vec!["txt", "md", "pdf"],
+            Some("fb2") => vec!["txt", "md", "pdf", "epub"],
+            Some("cbz") => vec!["pdf"],
+            Some("txt" | "md") => vec!["pdf", "epub"],
             Some(e) if formats::PLAIN_TEXT_EXTS.contains(&e) => vec!["pdf"],
             Some(e) if subtitles::SUBTITLE_EXTS.contains(&e) => vec!["srt", "vtt", "ass"],
             _ => Vec::new(),

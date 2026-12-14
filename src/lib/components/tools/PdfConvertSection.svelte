@@ -31,6 +31,7 @@
     { value: "jpg", label: "JPG" },
     { value: "txt", label: "TXT" },
     { value: "md", label: "Markdown" },
+    { value: "epub", label: "EPUB" },
     ...docs.map((x) => ({ value: x, label: x.toUpperCase() })),
   ];
   $: out = options.some((o) => o.value === $form.out) ? $form.out : "png";

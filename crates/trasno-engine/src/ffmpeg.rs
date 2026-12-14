@@ -594,6 +594,74 @@ pub fn trim_media(
     convert_media(input, output_final, overwrite, &args)
 }
 
+/// Xunta varios vídeos recodificándoos (H.264 e AAC): vale con formatos, códecs, tamaños e cadencias distintos.
+/// O resultado ten o tamaño e a cadencia do primeiro; os que teñen outro tamaño axústanse con franxas negras e os que non
+/// teñen son énchense de silencio.
+pub fn concat_reencode(inputs: &[PathBuf], output_final: &Path, overwrite: bool) -> Result<PathBuf> {
+    if inputs.len() < 2 {
+        return Err(EngineError::IntegrityCheck("Fan falta polo menos dous vídeos para xuntar.".into()));
+    }
+    struct Clip {
+        has_audio: bool,
+        duration: f64,
+    }
+    let mut clips = Vec::new();
+    let (mut w, mut h, mut fps) = (0i64, 0i64, 0f64);
+    for (i, p) in inputs.iter().enumerate() {
+        if !p.is_file() {
+            return Err(EngineError::InputNotFound(p.clone()));
+        }
+        let info = probe(p)?;
+        let streams = info["streams"].as_array().cloned().unwrap_or_default();
+        let v = streams.iter().find(|s| s["codec_type"] == "video");
+        if v.is_none() {
+            return Err(EngineError::IntegrityCheck("Un dos ficheiros non ten vídeo: non se pode xuntar con este modo.".into()));
+        }
+        if i == 0 {
+            let v = v.unwrap();
+            w = v["width"].as_i64().unwrap_or(0);
+            h = v["height"].as_i64().unwrap_or(0);
+            fps = v["avg_frame_rate"]
+                .as_str()
+                .and_then(|r| r.split_once('/'))
+                .and_then(|(n, d)| Some(n.parse::<f64>().ok()? / d.parse::<f64>().ok()?))
+                .filter(|f| f.is_finite() && *f > 1.0)
+                .unwrap_or(30.0);
+        }
+        let duration = info["format"]["duration"].as_str().and_then(|d| d.parse::<f64>().ok()).unwrap_or(0.0);
+        clips.push(Clip { has_audio: streams.iter().any(|s| s["codec_type"] == "audio"), duration });
+    }
+    if w < 2 || h < 2 {
+        return Err(EngineError::IntegrityCheck("Non puiden ler o tamaño do primeiro vídeo.".into()));
+    }
+    let (w, h) = (w - w % 2, h - h % 2);
+    let any_audio = clips.iter().any(|c| c.has_audio);
+    let mut filter = String::new();
+    let mut joined = String::new();
+    for (i, c) in clips.iter().enumerate() {
+        filter.push_str(&format!(
+            "[{i}:v]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps:.3},format=yuv420p[v{i}];"
+        ));
+        joined.push_str(&format!("[v{i}]"));
+        if any_audio {
+            if c.has_audio {
+                filter.push_str(&format!("[{i}:a:0]aresample=48000,aformat=channel_layouts=stereo[a{i}];"));
+            } else {
+                filter.push_str(&format!("anullsrc=r=48000:cl=stereo,atrim=duration={:.3}[a{i}];", c.duration.max(0.1)));
+            }
+            joined.push_str(&format!("[a{i}]"));
+        }
+    }
+    filter.push_str(&format!("{joined}concat=n={}:v=1:a={}[v]{}", clips.len(), if any_audio { 1 } else { 0 }, if any_audio { "[a]" } else { "" }));
+    let mut args: Vec<String> = vec!["-filter_complex".into(), filter, "-map".into(), "[v]".into()];
+    if any_audio {
+        args.extend(["-map".into(), "[a]".into(), "-c:a".into(), "aac".into(), "-b:a".into(), "192k".into()]);
+    }
+    args.extend(["-c:v".into(), "libx264".into(), "-preset".into(), "medium".into(), "-crf".into(), "20".into(), "-pix_fmt".into(), "yuv420p".into(), "-movflags".into(), "+faststart".into()]);
+    let refs: Vec<&Path> = inputs.iter().map(|p| p.as_path()).collect();
+    convert_media_inputs(&refs, output_final, overwrite, &[], &args)
+}
+
 /// Xunta varios ficheiros de vídeo/audio do MESMO formato/códec nun só,
 /// usando o demuxer "concat" de ffmpeg (sen recodificar).
 pub fn concat_media(inputs: &[PathBuf], output_final: &Path, overwrite: bool) -> Result<PathBuf> {

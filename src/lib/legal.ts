@@ -20,15 +20,15 @@ export const LINKS = { repo: REPO, issues: `${REPO}/issues`, releases: `${REPO}/
 export const DOCS: Record<DocId, LegalDoc> = {
   privacy: {
     title: { gl: "Política de privacidade", es: "Política de privacidad", en: "Privacy policy" },
-    updated: "2026-11-04",
+    updated: "2026-12-15",
     sections: [
       {
         h: { gl: "Resumo", es: "Resumen", en: "Summary" },
         p: [
           {
-            gl: "Arquivos do Trasno non recolle datos persoais, non ten rexistro de usuarios nin telemetría. Os ficheiros que abres procésanse no teu ordenador e os orixinais non se modifican.",
-            es: "Arquivos do Trasno no recoge datos personales, no tiene registro de usuarios ni telemetría. Los archivos que abres se procesan en tu ordenador y los originales no se modifican.",
-            en: "Arquivos do Trasno does not collect personal data, has no user accounts and no telemetry. The files you open are processed on your computer and the originals are never modified.",
+            gl: "Arquivos do Trasno non recolle datos persoais, non ten rexistro de usuarios nin telemetría. Os ficheiros que abres procésanse no teu ordenador e os orixinais non se modifican. A aplicación é só unha ferramenta: o uso que lle dás aos ficheiros é responsabilidade túa (ver os Termos de uso).",
+            es: "Arquivos do Trasno no recoge datos personales, no tiene registro de usuarios ni telemetría. Los archivos que abres se procesan en tu ordenador y los originales no se modifican. La aplicación es solo una herramienta: el uso que le das a los archivos es responsabilidad tuya (ver los Términos de uso).",
+            en: "Arquivos do Trasno does not collect personal data, has no user accounts and no telemetry. The files you open are processed on your computer and the originals are never modified. The application is only a tool: how you use your files is your responsibility (see the Terms of use).",
           },
         ],
       },
@@ -97,7 +97,7 @@ export const DOCS: Record<DocId, LegalDoc> = {
 
   terms: {
     title: { gl: "Termos e condicións de uso", es: "Términos y condiciones de uso", en: "Terms of use" },
-    updated: "2026-11-04",
+    updated: "2026-12-15",
     sections: [
       {
         h: { gl: "Aceptación", es: "Aceptación", en: "Acceptance" },
@@ -141,6 +141,16 @@ export const DOCS: Record<DocId, LegalDoc> = {
             gl: "A aplicación ofrécese «tal cal», sen garantía de ningún tipo, expresa ou implícita, incluídas as de comerciabilidade, adecuación a un fin concreto e non infracción. Fíxose todo o posible para non modificar nunca os orixinais (as ferramentas gardan copias novas e non pisan ficheiros existentes), pero non se garante que o resultado dunha conversión sexa idéntico ao orixinal nin que a aplicación estea libre de erros.",
             es: "La aplicación se ofrece «tal cual», sin garantía de ningún tipo, expresa o implícita, incluidas las de comerciabilidad, idoneidad para un fin concreto y no infracción. Se ha hecho todo lo posible para no modificar nunca los originales (las herramientas guardan copias nuevas y no pisan archivos existentes), pero no se garantiza que el resultado de una conversión sea idéntico al original ni que la aplicación esté libre de errores.",
             en: "The application is provided “as is”, without warranty of any kind, express or implied, including merchantability, fitness for a particular purpose and non-infringement. Every effort is made never to modify originals (tools save new copies and never overwrite existing files), but there is no guarantee that a conversion's result is identical to the original or that the application is error-free.",
+          },
+        ],
+      },
+      {
+        h: { gl: "A aplicación é unha ferramenta", es: "La aplicación es una herramienta", en: "The application is a tool" },
+        p: [
+          {
+            gl: "Arquivos do Trasno é unha ferramenta: acepta os ficheiros que lle das e fai co seu contido o que lle pides. Non comproba se tes dereito a usalos nin os rexeita por ese motivo (por exemplo, contido con dereitos de autor ou con algunha protección). O uso que lle dás, e que ese uso sexa legal e autorizado, é responsabilidade exclusiva túa. As persoas autoras e colaboradoras non se fan responsables dun uso non autorizado da aplicación.",
+            es: "Arquivos do Trasno es una herramienta: acepta los archivos que le das y hace con su contenido lo que le pides. No comprueba si tienes derecho a usarlos ni los rechaza por ese motivo (por ejemplo, contenido con derechos de autor o con alguna protección). El uso que le das, y que ese uso sea legal y esté autorizado, es responsabilidad exclusiva tuya. Las personas autoras y colaboradoras no se hacen responsables de un uso no autorizado de la aplicación.",
+            en: "Arquivos do Trasno is a tool: it accepts the files you give it and does with their content what you ask. It does not check whether you have the right to use them and does not refuse them for that reason (for example, copyrighted or otherwise protected content). How you use it, and making sure that use is lawful and authorised, is your sole responsibility. The authors and contributors are not responsible for any unauthorised use of the application.",
           },
         ],
       },
@@ -217,7 +227,7 @@ export const DOCS: Record<DocId, LegalDoc> = {
 
   signing: {
     title: { gl: "Asinado e verificación das descargas", es: "Firma y verificación de las descargas", en: "Signing and download verification" },
-    updated: "2026-11-04",
+    updated: "2026-12-15",
     sections: [
       {
         h: { gl: "Aviso de Windows ao instalar", es: "Aviso de Windows al instalar", en: "Windows warning when installing" },

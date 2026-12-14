@@ -6,6 +6,7 @@ use trasno_engine::{error::EngineError, ffmpeg, torrent};
 
 #[test]
 fn cancelar_para_un_torrent_sen_sementadores_e_non_deixa_restos() {
+    let _serie = crate::serie();
     let d = tempfile::tempdir().unwrap();
     let data = d.path().join("morto");
     std::fs::create_dir_all(&data).unwrap();

@@ -382,6 +382,58 @@ pub fn describe_model(path: &Path) -> Result<Info> {
     Ok(finish(summary, advanced))
 }
 
+// ------------------------------------------------------------------ libros e cómics
+
+pub fn describe_book(path: &Path) -> Result<Info> {
+    let i = crate::ebook::info(path)?;
+    let m = &i.meta;
+    let opt = |l: &str, v: &str, summary: bool| -> Option<[String; 2]> {
+        if v.trim().is_empty() {
+            None
+        } else if summary {
+            Some(row(l, v))
+        } else {
+            Some(x(l, v))
+        }
+    };
+    let mut book: Vec<[String; 2]> = Vec::new();
+    book.extend(opt("Título", &m.title, true));
+    book.extend(opt("Autoría", &m.author, true));
+    book.extend(opt("Idioma", &m.language, true));
+    book.push(row("Capítulos", i.chapters.to_string()));
+    book.push(row("Palabras", group_digits(i.words as u64)));
+    book.extend(opt("Editorial", &m.publisher, false));
+    book.extend(opt("Data", &m.date, false));
+    book.extend(opt("Serie", &m.series, false));
+    book.extend(opt("Número da serie", &m.series_index, false));
+    book.extend(opt("Palabras clave", &m.keywords, false));
+    book.extend(opt("Descrición", &m.description, false));
+    book.extend(opt("Identificador", &i.identifier, false));
+    book.push(x("Formato", if i.version.is_empty() { i.format.clone() } else { format!("{} {}", i.format, i.version) }));
+    book.push(x("Imaxes", i.images.to_string()));
+    book.push(x("Portada", if i.has_cover { "Si" } else { "Non" }));
+    if i.format == "EPUB" {
+        book.push(x("Ficheiros dentro do paquete", i.files.to_string()));
+    }
+    Ok(finish(vec![group("Libro", book), file_group(path)], vec![]))
+}
+
+pub fn describe_comic(path: &Path) -> Result<Info> {
+    let i = crate::comic::info(path)?;
+    let m = &i.meta;
+    let mut rows: Vec<[String; 2]> = vec![row("Páxinas", i.pages.to_string())];
+    if i.width > 0 {
+        rows.push(row("Dimensións", format!("{} × {} px (primeira páxina)", i.width, i.height)));
+    }
+    for (l, v) in [("Título", &m.title), ("Serie", &m.series), ("Número", &m.number), ("Autoría", &m.writer), ("Editorial", &m.publisher), ("Ano", &m.year), ("Resumo", &m.summary)] {
+        if !v.is_empty() {
+            rows.push(x(l, v.clone()));
+        }
+    }
+    rows.push(x("Peso das imaxes", human_size(i.image_bytes)));
+    Ok(finish(vec![group("Cómic", rows), file_group(path)], vec![]))
+}
+
 /// Información segundo o tipo de ficheiro; para audio e vídeo ocúpase a interface (ffprobe).
 pub fn describe(path: &Path) -> Result<Info> {
     if !path.is_file() {
@@ -390,6 +442,8 @@ pub fn describe(path: &Path) -> Result<Info> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
     match ext.as_str() {
         "pdf" => describe_pdf(path),
+        "epub" | "fb2" => describe_book(path),
+        "cbz" => describe_comic(path),
         "obj" | "stl" | "ply" => describe_model(path),
         _ => match describe_image(path) {
             Ok(i) => Ok(i),

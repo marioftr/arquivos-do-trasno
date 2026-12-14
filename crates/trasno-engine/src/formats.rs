@@ -51,6 +51,8 @@ pub const DOCUMENT_EXTS: &[&str] = &[
     "docx", "doc", "docm", "odt", "rtf", "xlsx", "xls", "xlsm", "ods", "pptx", "ppt", "pptm", "ppsx", "pps", "odp",
     // Subtítulos (ver `subtitles`): vense como texto, convértense entre eles e resincronízanse.
     "srt", "vtt", "ass", "ssa",
+    // Libros (EPUB, FB2) e cómics (CBZ): ver `ebook` e `comic`.
+    "epub", "fb2", "cbz",
 ];
 
 /// Documentos de texto plano que se poden maquetar nun PDF.

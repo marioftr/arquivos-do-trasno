@@ -20,6 +20,9 @@ pub enum EngineError {
     #[error("erro manipulando o PDF: {0}")]
     Pdf(String),
 
+    #[error("erro manipulando o libro ou o cómic: {0}")]
+    Book(String),
+
     #[error("A páxina {page} non existe: o PDF só ten {total}.")]
     PageMissing { page: u32, total: u32 },
 
@@ -88,6 +91,7 @@ impl EngineError {
             Self::Io(e) => ("Tiven un problema co disco: {detail}", json!({ "detail": e.to_string() })),
             Self::Image(e) => ("Non puiden ler nin escribir a imaxe: {detail}", json!({ "detail": e.to_string() })),
             Self::Pdf(m) => ("Atopei un problema co PDF: {detail}", json!({ "detail": m, "dk": true })),
+            Self::Book(m) => ("Atopei un problema co ficheiro: {detail}", json!({ "detail": m, "dk": true })),
             Self::PageMissing { page, total } => ("A páxina {page} non existe: o PDF só ten {total}.", json!({ "page": page, "total": total })),
             Self::TextReadFailed(m) => ("Non puiden ler o ficheiro de texto: {detail}", json!({ "detail": m })),
             Self::TextExtractFailed(m) => ("Non puiden sacar o texto do PDF: {detail}", json!({ "detail": m })),

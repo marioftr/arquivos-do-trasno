@@ -8,12 +8,13 @@
   import { savedProfiles, workersFor } from "../../settings";
   import { toast } from "../../toasts";
   import { PROFILES, profileValues } from "../../videoProfiles";
-  import { flows, runFlowOn, newStep, stepText, STEPS_OF, isLastOnly, type Flow, type FlowKind, type Step } from "../../flows";
+  import { flows, runFlowOn, runFlowJoined, joinsBatch, newStep, stepText, STEPS_OF, isLastOnly, isFirstOnly, type Flow, type FlowKind, type Step } from "../../flows";
   import { askDir } from "./shared";
   import Icon from "../Icon.svelte";
   import SelectField from "../ui/SelectField.svelte";
   import Slider from "../ui/Slider.svelte";
   import NumberField from "../ui/NumberField.svelte";
+  import Toggle from "../ui/Toggle.svelte";
   import JobStatus from "../ui/JobStatus.svelte";
 
   export let selection: FileEntry[];
@@ -53,8 +54,10 @@
   }
 
   const FORMATS = ["jpg", "png", "webp", "avif"];
-  $: addable = STEPS_OF[category].filter((x) => !steps.some((s) => s.t === x && isLastOnly(x)) && !(steps.length && isLastOnly(steps[steps.length - 1].t)));
-  const ADD_LABEL: Record<string, string> = { resize: "Redimensionar", compress: "Comprimir", convert: "Converter", profile: "Comprimir vídeo", mute: "Quitar o son", audio: "Quedar só co son" };
+  // «Quedar só co son» pecha o fluxo (nada despois); «Unir os vídeos» só vai unha vez e ao principio.
+  $: endsWithAudio = steps.length > 0 && isLastOnly(steps[steps.length - 1].t);
+  $: addable = STEPS_OF[category].filter((x) => !((isLastOnly(x) || isFirstOnly(x)) && steps.some((s) => s.t === x)) && (isFirstOnly(x) || !endsWithAudio));
+  const ADD_LABEL: Record<string, string> = { resize: "Redimensionar", compress: "Comprimir", convert: "Converter", profile: "Comprimir vídeo", mute: "Quitar o son", audio: "Quedar só co son", join: "Unir os vídeos" };
   $: addOptions = [{ value: "", label: $t("Engadir un paso…") }, ...addable.map((x) => ({ value: x, label: $t(ADD_LABEL[x]) }))];
   let addValue = "";
   function add(v: string | number) {
@@ -62,13 +65,18 @@
     addValue = "";
     if (!k) return;
     const s = newStep(k);
+    // «Unir» vai sempre ao principio.
+    if (k === "join") {
+      steps = [s, ...steps];
+      return;
+    }
     steps = k === "profile" ? [...steps, { ...s, ...profileStep("universal") } as Step] : [...steps, s];
   }
   function move(i: number, by: -1 | 1) {
     const j = i + by;
     if (j < 0 || j >= steps.length) return;
-    // «Só o son» va sempre ao final.
-    if (isLastOnly(steps[i].t) || isLastOnly(steps[j].t)) return;
+    // «Só o son» vai sempre ao final e «Unir» ao principio.
+    if (isLastOnly(steps[i].t) || isLastOnly(steps[j].t) || isFirstOnly(steps[i].t) || isFirstOnly(steps[j].t)) return;
     [steps[i], steps[j]] = [steps[j], steps[i]];
     steps = steps;
   }
@@ -98,11 +106,18 @@
     if (!dir) return;
     const flow: Flow = { id: currentId || "fluxo", name: name.trim() || tr("Fluxo"), kind: category, steps: structuredClone(steps) };
     const files = [...selection];
-    results = files.map((f) => ({ name: f.name, state: "agarda" }));
+    const joined = category === "video" && joinsBatch(flow) && files.length > 1;
+    results = joined ? [{ name: `${files[0].name} + ${files.length - 1}`, state: "agarda" }] : files.map((f) => ({ name: f.name, state: "agarda" }));
     await job.run(
       TRASNO.convertendo,
       fallo("convertendo"),
       async () => {
+        if (joined) {
+          const r = await runFlowJoined(flow, files, dir);
+          const from = files.reduce((n, f) => n + (f.size ?? 0), 0);
+          results = [{ name: results[0].name, state: "feito", text: `${from ? `${formatBytes(from)} → ` : ""}${formatBytes(r.bytes)}` }];
+          return tr("Feito! Xuntei {n} vídeos e pasei o resultado polo fluxo en {dir}: de {from} a {to}.", { n: files.length, dir: fileNameOf(dir), from: formatBytes(from), to: formatBytes(r.bytes) });
+        }
         let cursor = 0;
         let before = 0;
         let after = 0;
@@ -157,8 +172,8 @@
         <div class="head">
           <span class="n">{i + 1}</span>
           <span class="st">{stepText(s)}</span>
-          <button class="ib" on:click={() => move(i, -1)} disabled={$busy || i === 0 || isLastOnly(s.t)} title={$t("Adiantar")} aria-label={$t("Adiantar")}><Icon name="up" size={15} /></button>
-          <button class="ib" on:click={() => move(i, 1)} disabled={$busy || i === steps.length - 1 || isLastOnly(s.t) || isLastOnly(steps[i + 1]?.t)} title={$t("Atrasar")} aria-label={$t("Atrasar")}><Icon name="down" size={15} /></button>
+          <button class="ib" on:click={() => move(i, -1)} disabled={$busy || i === 0 || isLastOnly(s.t) || isFirstOnly(s.t) || isFirstOnly(steps[i - 1]?.t)} title={$t("Adiantar")} aria-label={$t("Adiantar")}><Icon name="up" size={15} /></button>
+          <button class="ib" on:click={() => move(i, 1)} disabled={$busy || i === steps.length - 1 || isLastOnly(s.t) || isFirstOnly(s.t) || isLastOnly(steps[i + 1]?.t)} title={$t("Atrasar")} aria-label={$t("Atrasar")}><Icon name="down" size={15} /></button>
           <button class="ib" on:click={() => remove(i)} disabled={$busy} title={$t("Quitar paso")} aria-label={$t("Quitar paso")}><Icon name="close" size={15} /></button>
         </div>
         {#if s.t === "resize"}
@@ -170,6 +185,12 @@
           <Slider label={$t("Calidade")} unit="%" min={10} max={100} bind:value={s.quality} def={80} />
         {:else if s.t === "profile"}
           <SelectField label={$t("Perfil de saída")} value={s.id} on:change={(e) => setProfile(i, String(e.detail))} options={profileOptions} disabled={$busy} />
+          <Toggle label={$t("Limitar o tamaño")} bind:checked={s.limit} hint={$t("O resultado non pasa deste tamaño. Se o orixinal xa o pasa, axusta a calidade ata que caiba.")} disabled={$busy} />
+          {#if s.limit}
+            <NumberField label={$t("Tamaño máximo")} unit="GB" min={0.01} max={500} step={0.01} bind:value={s.maxGb} def={2} disabled={$busy} />
+          {/if}
+        {:else if s.t === "join"}
+          <SelectField label={$t("Como unir")} value={s.recode ? "recode" : "copy"} on:change={(e) => (steps[i] = { t: "join", recode: e.detail === "recode" })} options={[{ value: "copy", label: $t("Sen recodificar (rápido, mesmo formato)") }, { value: "recode", label: $t("Recodificando (valen formatos e tamaños distintos)") }]} disabled={$busy} />
         {:else if s.t === "audio"}
           <SelectField label={$t("Formato de saída")} bind:value={s.to} options={[{ value: "mp3", label: "MP3" }, { value: "m4a", label: "M4A" }]} def="mp3" disabled={$busy} />
         {/if}

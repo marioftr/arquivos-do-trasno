@@ -89,6 +89,10 @@ export async function trimMedia(
   });
 }
 
+export async function concatMediaReencode(inputs: string[], output: string, overwrite = false): Promise<string> {
+  return call("concat_media_reencode", { inputs, output, overwrite });
+}
+
 export async function concatMedia(inputs: string[], output: string, overwrite = false): Promise<string> {
   return call("concat_media", { inputs, output, overwrite });
 }
@@ -673,6 +677,23 @@ export interface PdfMeta {
 }
 export const pdfMetaRead = (path: string): Promise<PdfMeta> => call("pdf_meta_read", { path });
 export const pdfMetaWrite = (input: string, output: string, meta: PdfMeta, overwrite = false): Promise<string> => call("pdf_meta_write", { input, output, overwrite, meta });
+// ---- libros (EPUB, FB2) e cómics (CBZ)
+export interface BookMeta { title: string; author: string; language: string; publisher: string; date: string; description: string; keywords: string; series: string; series_index: string }
+export type CoverChange = { kind: "keep" } | { kind: "replace"; path: string };
+export interface BookOutline { meta: BookMeta; titles: string[]; has_cover: boolean }
+export interface BookBlock { kind: "heading" | "para" | "item" | "quote" | "rule"; level: number; plain: string; md: string }
+export interface BookChapter { title: string; blocks: BookBlock[] }
+export interface RecompressReport { output_path: string; images: number; changed: number; before: number; after: number }
+export const bookMetaRead = (path: string): Promise<BookMeta> => call("book_meta_read", { path });
+export const bookMetaWrite = (input: string, output: string, meta: BookMeta, cover: CoverChange, overwrite = false): Promise<string> => call("book_meta_write", { input, output, overwrite, meta, cover });
+export const bookCover = (path: string): Promise<string | null> => call("book_cover", { path });
+export const bookOutline = (path: string): Promise<BookOutline> => call("book_outline", { path });
+export const bookChapter = (path: string, index: number): Promise<BookChapter> => call("book_chapter", { path, index });
+export const bookExtractImages = (input: string, dir: string, onlyCover: boolean): Promise<string[]> => call("book_extract_images", { input, dir, onlyCover });
+export const comicPages = (path: string): Promise<string[]> => call("comic_pages", { path });
+export const comicPage = (path: string, index: number): Promise<string> => call("comic_page", { path, index });
+export const comicExtract = (input: string, dir: string): Promise<string[]> => call("comic_extract", { input, dir });
+export const imagesRecompress = (input: string, output: string, quality: number, maxSide: number | null, overwrite = false): Promise<RecompressReport> => call("images_recompress", { input, output, overwrite, quality, maxSide });
 export const pdfSanitize = (input: string, output: string, options: SanitizeOptions, overwrite = false): Promise<SanitizeReport> => call("pdf_sanitize", { input, output, overwrite, options });
 export interface OutlineEntry { title: string; page: number; level: number }
 export const pdfSetOutline = (input: string, output: string, entries: OutlineEntry[], overwrite = false): Promise<string> => call("pdf_set_outline", { input, output, overwrite, entries });

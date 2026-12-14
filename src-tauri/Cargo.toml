@@ -9,7 +9,8 @@ default-run = "trasno"
 
 [lib]
 name = "trasno_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# Só rlib: staticlib e cdylib son para Android e iOS (aquí só hai escritorio) e cada un duplicaba o enlazado enteiro por perfil.
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

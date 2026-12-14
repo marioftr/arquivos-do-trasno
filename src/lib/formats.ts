@@ -97,6 +97,10 @@ export const CLIP_TARGETS = ["gif", "webp"];
 /** Documentos de texto plano: pódense maquetar nun PDF. */
 export const PLAIN_TEXT = ["txt", "md", "csv", "json", "xml", "log"];
 
+/** Libros electrónicos (texto: capítulos, metadatos, portada) e cómics (un ZIP de imaxes). Ver `ebook.rs` e `comic.rs` no motor. */
+export const BOOK_EXTS = ["epub", "fb2"];
+export const COMIC_EXTS = ["cbz"];
+
 /** Subtítulos: vense como texto, convértense entre eles (e a UTF-8) e resincronízanse. */
 export const SUBTITLE_EXTS = ["srt", "vtt", "ass", "ssa"];
 export const SUBTITLE_TARGETS = ["srt", "vtt", "ass"];
@@ -123,6 +127,10 @@ export function targetsForCategory(category: Category, sourceExt?: string): stri
     case "documento":
       // Un PDF dá o seu texto (e as súas páxinas como imaxes, na pestana Imaxes); un .txt maquétase nun PDF sinxelo.
       if (sourceExt === "pdf") return ["txt"];
+      if (sourceExt === "epub") return ["txt", "md", "pdf"];
+      if (sourceExt === "fb2") return ["txt", "md", "pdf", "epub"];
+      if (sourceExt === "cbz") return ["pdf"];
+      if (sourceExt === "txt" || sourceExt === "md") return ["pdf", "epub"];
       if (SUBTITLE_EXTS.includes(sourceExt ?? "")) return SUBTITLE_TARGETS;
       return PLAIN_TEXT.includes(sourceExt ?? "") ? ["pdf"] : [];
     case "modelo3d":

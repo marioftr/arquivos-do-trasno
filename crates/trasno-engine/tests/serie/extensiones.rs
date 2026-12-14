@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! TRASNO_TOOLS_DIR=<cartafol> TRASNO_TEST_VOICE=<voz.wav> TRASNO_TEST_IMAGE=<foto.png> TRASNO_TEST_URL=<ligazón> \
-//!   cargo test -p trasno-engine --test extensiones -- --ignored --nocapture
+//!   cargo test -p trasno-engine --test serie -- extensiones:: --ignored --nocapture
 //! ```
 
 use std::path::PathBuf;
@@ -114,6 +114,7 @@ fn descarga_por_ligazon_de_verdade() {
 #[test]
 #[ignore]
 fn cancelar_a_transcricion_deixa_todo_limpo() {
+    let _serie = crate::serie();
     assert!(std::env::var_os("TRASNO_TOOLS_DIR").is_some());
     let voice = env_path("TRASNO_TEST_VOICE");
     // Unha gravación longa: a de proba repetida moitas veces (WAV de PCM: a cabeceira, ata o chunk «data», e os datos).

@@ -61,6 +61,24 @@ Converter, Editar (cortar, velocidade, esvaecer, volume), Son (axustes e silenci
 
 Varios PDF xuntos: Unir.
 
+## Libros (EPUB, FB2) e cómics (CBZ)
+
+A app non rexeita ningún libro: se algún capítulo está cifrado, non se pode ler como texto (e a app di por que), pero os datos, a portada e o resto seguen funcionando. MOBI, AZW3 e CBR non van (formatos pechados ou con RAR). O visor de libros amosa só o texto, capítulo a capítulo (frechas ← →); o de cómics, unha páxina cada vez (← →, Inicio e Fin).
+
+| Tipo | Pestana | Que fai |
+|---|---|---|
+| EPUB | Converter | A TXT, Markdown e PDF (só texto, sen imaxes nin estilos). |
+| EPUB | Metadatos | Título, autoría, idioma, editorial, data, palabras clave, descrición, serie e portada, nunha copia nova («-etiquetado»). Só se tocan os campos que cambias; o resto do libro queda tal cal. |
+| EPUB | Extraer | A portada ou todas as imaxes, a ficheiros. |
+| EPUB | Comprimir | Recomprime as imaxes (JPEG e PNG: calidade e lado máximo) nunha copia «-lixeiro»; só se garda unha imaxe nova se pesa menos. |
+| EPUB, FB2 | Información | Título, autoría, idioma, capítulos, palabras, e na vista Avanzada editorial, data, serie, identificador, versión, imaxes e portada. |
+| FB2 | Converter | A TXT, Markdown, PDF e EPUB. Extraer: a portada. |
+| CBZ | Converter | A PDF (unha páxina por imaxe). |
+| CBZ | Extraer / Comprimir | As páxinas a imaxes soltas / recomprimir as imaxes nunha copia «-lixeiro». |
+| CBZ | Información | Páxinas, tamaño da primeira, peso das imaxes e o que leve `ComicInfo.xml` (serie, número, autoría…). |
+
+Tamén: TXT e Markdown a EPUB (os títulos de nivel 1 e 2, ou liñas como «Capítulo 3», abren capítulo) e PDF a EPUB (só o texto; non se conserva a maquetación).
+
 ## Outros
 
 - Subtítulos (SRT, VTT, ASS…): Converter, Resincronizar (desprazar, dous puntos, cambio de cadencia), **Traducir** (galego, español, catalán e inglés con Opus-MT en WebAssembly; baixa uns 120 MB por sentido a primeira vez de Hugging Face e despois traballa sen conexión; o inglés é a ponte; tradución automática, a revisar) e Información.
@@ -77,10 +95,10 @@ Varios PDF xuntos: Unir.
 - Buscador de accións (Ctrl+K), atallos de teclado configurables, procesos e historial, Novidades, tema claro e escuro.
 - Cartafol vixiado (Axustes → Xeral): mentres a app está aberta, cada ficheiro novo (do tipo do fluxo escollido) que cae no cartafol pasa polo fluxo gardado e o resultado vai a «Procesados», dentro do mesmo cartafol. Agarda a que o ficheiro remate de escribirse (gravacións, capturas), ignora o que xa había ao acendelo e non toca os orixinais. Corre como un proceso máis, na cola.
 - Comparar antes e despois: en Comprimir (JPG, PNG, WebP, AVIF) e en Restaurar o visor amosa o resultado en directo; «Ver orixinal» (mantido) e «Comparar» (divisor que se arrastra co rato ou coas frechas, Inicio e Fin) poñen o orixinal á esquerda e o resultado á dereita. Nos modos de tamaño obxectivo non hai vista previa.
-- **Fluxo** (pestana en imaxes e vídeos, soltos ou en lote; icona de tres puntos unidos): lista de pasos que se aplican seguidos a cada ficheiro, a modo de receita que se garda co seu nome. Imaxe: redimensionar, comprimir e converter (JPG, PNG, WebP, AVIF). Vídeo: comprimir cun perfil de saída (os fixos ou os teus) e quitar o son, ou quedar só co son (MP3 ou M4A) ao final. Cada paso le o resultado do anterior; só queda o ficheiro final, co «-fluxo» no nome, e nunca se pisa nada. O fluxo corre como un só proceso (cola, pausa e reintento).
+- **Fluxo** (pestana en imaxes e vídeos, soltos ou en lote; icona de tres puntos unidos): lista de pasos que se aplican seguidos a cada ficheiro, a modo de receita que se garda co seu nome. Imaxe: redimensionar, comprimir e converter (JPG, PNG, WebP, AVIF). Vídeo: **unir os vídeos** do lote nun só (ao principio; ti elixes: sen recodificar, rápido pero co mesmo formato, ou recodificando, que vale con formatos e tamaños distintos e sae un MP4), comprimir cun perfil de saída (os fixos ou os teus; sempre a MP4) con **límite de tamaño** opcional (GB: se o orixinal xa o pasa, vai directo a ese tamaño; se non, usa o perfil e, se aínda así pasa, repite ao límite), quitar o son, ou quedar só co son (MP3 ou M4A) ao final. Exemplo: unir as dúas partes dun partido, pasalas a MP4 e deixalas por baixo de 2 GB. Cun fluxo que une, marca os vídeos do lote e sae un único ficheiro co nome do primeiro. Cada paso le o resultado do anterior; só queda o ficheiro final, co «-fluxo» no nome, e nunca se pisa nada. O fluxo corre como un só proceso (cola, pausa e reintento).
 - Procesos: a app leva un traballo á vez; os que se piden mentres hai un en marcha entran nunha **cola** (Procesos → En marcha → Na cola), onde se adianta, atrasa ou quita cada un. O que se cancela ou falla queda en «Para reintentar» ata cerrar a app. Pausar e cancelar valen para o que corre. Axustes → Xeral → Lotes: «Imaxes á vez» (tamén audio e documentos; automático 3) e «Vídeos á vez» (automático 1), de 1 a 4 cada un.
 - Menú do clic dereito no Explorador de Windows: converter, comprimir, redimensionar e xirar sen abrir a app. Só o xestiona a copia instalada (as de desenvolvemento nin o mostran): ponse ao día soo con cada versión e cada cambio de idioma, e se apuntaba a outra copia, volve á instalada; Axustes → Xeral permite instalalo ou quitalo.
-- Visores propios: imaxe (co botón «Píxeles» para ver cadrados nítidos ao ampliar, útil en pixel art), PDF, audio e vídeo (con pistas), 3D, texto e Office.
+- Visores propios: imaxe (co botón «Píxeles» para ver cadrados nítidos ao ampliar, útil en pixel art), PDF, audio e vídeo (con pistas), 3D, texto, Office, libros (EPUB, FB2) e cómics (CBZ).
 
 ## Extensións opcionais
 

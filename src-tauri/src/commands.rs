@@ -215,6 +215,18 @@ pub async fn concat_media(inputs: Vec<String>, output: String, overwrite: bool) 
     .await
 }
 
+/// Xunta vídeos recodificándoos (vale con formatos ou tamaños distintos).
+#[tauri::command]
+pub async fn concat_media_reencode(inputs: Vec<String>, output: String, overwrite: bool) -> Result<String, String> {
+    let inputs: Vec<PathBuf> = inputs.into_iter().map(PathBuf::from).collect();
+    blocking(move || {
+        trasno_engine::ffmpeg::concat_reencode(&inputs, &PathBuf::from(output), overwrite)
+            .map(|p| p.to_string_lossy().to_string())
+            .map_err(to_err)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn pdf_merge(inputs: Vec<String>, output: String, overwrite: bool) -> Result<String, String> {
     let inputs: Vec<PathBuf> = inputs.into_iter().map(PathBuf::from).collect();
@@ -521,6 +533,104 @@ pub async fn pdf_meta_read(path: String) -> Result<trasno_engine::pdf_meta::PdfM
 #[tauri::command]
 pub async fn pdf_meta_write(input: String, output: String, overwrite: bool, meta: trasno_engine::pdf_meta::PdfMeta) -> Result<String, String> {
     blocking(move || trasno_engine::pdf_meta::write_meta(&PathBuf::from(input), &PathBuf::from(output), overwrite, &meta).map(|p| p.to_string_lossy().to_string()).map_err(to_err)).await
+}
+
+/// Ficheiro temporal estable para amosar unha imaxe sacada dun libro ou dun cómic (portada, páxina).
+fn book_preview_path(path: &str, tag: &str, ext: &str) -> Result<PathBuf, String> {
+    use std::hash::{Hash, Hasher};
+    let dir = preview_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    path.hash(&mut h);
+    let stamp = std::fs::metadata(path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis()).unwrap_or(0);
+    Ok(dir.join(format!("{:x}.{tag}-{stamp}.{ext}", h.finish())))
+}
+
+/// Datos dun EPUB para editalos.
+#[tauri::command]
+pub async fn book_meta_read(path: String) -> Result<trasno_engine::ebook::BookMeta, String> {
+    blocking(move || trasno_engine::ebook::read_meta(&PathBuf::from(path)).map_err(to_err)).await
+}
+
+/// Garda unha copia do EPUB cos datos novos (e a portada nova, se se pide).
+#[tauri::command]
+pub async fn book_meta_write(input: String, output: String, overwrite: bool, meta: trasno_engine::ebook::BookMeta, cover: trasno_engine::ebook::CoverChange) -> Result<String, String> {
+    blocking(move || trasno_engine::ebook::write_meta(&PathBuf::from(input), &PathBuf::from(output), overwrite, &meta, &cover).map(|p| p.to_string_lossy().to_string()).map_err(to_err)).await
+}
+
+/// A portada dun libro nun ficheiro temporal (ou nada, se non ten).
+#[tauri::command]
+pub async fn book_cover(path: String) -> Result<Option<String>, String> {
+    blocking(move || {
+        let Some((mime, bytes)) = trasno_engine::ebook::cover(&PathBuf::from(&path)).map_err(to_err)? else { return Ok(None) };
+        let ext = match mime.as_str() {
+            "image/png" => "png",
+            "image/gif" => "gif",
+            "image/webp" => "webp",
+            _ => "jpg",
+        };
+        let out = book_preview_path(&path, "portada", ext)?;
+        if !out.exists() {
+            std::fs::write(&out, bytes).map_err(|e| e.to_string())?;
+        }
+        Ok(Some(out.to_string_lossy().to_string()))
+    })
+    .await
+}
+
+/// Índice de capítulos dun libro para o visor.
+#[tauri::command]
+pub async fn book_outline(path: String) -> Result<trasno_engine::ebook::Outline, String> {
+    blocking(move || trasno_engine::ebook::outline(&PathBuf::from(path)).map_err(to_err)).await
+}
+
+/// Un capítulo dun libro (parágrafos, títulos, listas e citas) para o visor.
+#[tauri::command]
+pub async fn book_chapter(path: String, index: usize) -> Result<trasno_engine::ebook::Chapter, String> {
+    blocking(move || trasno_engine::ebook::chapter(&PathBuf::from(path), index).map_err(to_err)).await
+}
+
+/// Garda as imaxes dun libro (ou só a portada) nun cartafol; devolve as rutas.
+#[tauri::command]
+pub async fn book_extract_images(input: String, dir: String, only_cover: bool) -> Result<Vec<String>, String> {
+    blocking(move || {
+        trasno_engine::ebook::extract_images(&PathBuf::from(input), &PathBuf::from(dir), only_cover)
+            .map(|v| v.into_iter().map(|p| p.to_string_lossy().to_string()).collect())
+            .map_err(to_err)
+    })
+    .await
+}
+
+/// Nomes das páxinas dun cómic CBZ, en orde de lectura.
+#[tauri::command]
+pub async fn comic_pages(path: String) -> Result<Vec<String>, String> {
+    blocking(move || trasno_engine::comic::pages(&PathBuf::from(path)).map_err(to_err)).await
+}
+
+/// Unha páxina dun cómic nun ficheiro temporal para amosala.
+#[tauri::command]
+pub async fn comic_page(path: String, index: usize) -> Result<String, String> {
+    blocking(move || {
+        let ext = trasno_engine::comic::pages(&PathBuf::from(&path)).map_err(to_err)?.get(index).and_then(|n| n.rsplit('.').next().map(|e| e.to_lowercase())).unwrap_or_else(|| "jpg".into());
+        let out = book_preview_path(&path, &format!("pax{index}"), &ext)?;
+        if !out.exists() {
+            trasno_engine::comic::write_page(&PathBuf::from(&path), index, &out).map_err(to_err)?;
+        }
+        Ok(out.to_string_lossy().to_string())
+    })
+    .await
+}
+
+/// Garda todas as páxinas dun cómic como imaxes nun cartafol.
+#[tauri::command]
+pub async fn comic_extract(input: String, dir: String) -> Result<Vec<String>, String> {
+    blocking(move || trasno_engine::comic::extract(&PathBuf::from(input), &PathBuf::from(dir)).map(|v| v.into_iter().map(|p| p.to_string_lossy().to_string()).collect()).map_err(to_err)).await
+}
+
+/// Comprime as imaxes dun CBZ ou dun EPUB nunha copia.
+#[tauri::command]
+pub async fn images_recompress(input: String, output: String, overwrite: bool, quality: u8, max_side: Option<u32>) -> Result<trasno_engine::comic::RecompressReport, String> {
+    blocking(move || trasno_engine::comic::recompress(&PathBuf::from(input), &PathBuf::from(output), overwrite, quality, max_side).map_err(to_err)).await
 }
 
 /// Resincroniza uns subtítulos (desprazamento, cadencia ou dous puntos) nun ficheiro novo.

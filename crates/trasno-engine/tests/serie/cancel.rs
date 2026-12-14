@@ -6,6 +6,7 @@ use trasno_engine::{error::EngineError, ffmpeg};
 
 #[test]
 fn cancelar_para_ffmpeg_e_non_deixa_temporais() {
+    let _serie = crate::serie();
     if !ffmpeg::is_available() {
         return;
     }
@@ -41,6 +42,7 @@ fn cancelar_para_ffmpeg_e_non_deixa_temporais() {
 /// Unha cancelación vella (que queda marcada ata o seguinte traballo) non pode romper traballos de fondo como as vistas previas.
 #[test]
 fn unha_cancelacion_vella_non_afecta_aos_traballos_de_fondo() {
+    let _serie = crate::serie();
     if !ffmpeg::is_available() {
         return;
     }

@@ -6,7 +6,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.2.9"
+version = "0.3.0"
 edition = "2021"
 license = "MIT"
 authors = ["marioftr"]
@@ -22,6 +22,8 @@ panic = "abort"
 opt-level = 0
 # Só táboas de liñas (backtraces con ficheiro:liña): os .pdb enteiros chegaban a 280 MB cada un.
 debug = "line-tables-only"
+# Sen caché incremental: en `target/` chegaba a centos de MB por crate e a recompilación completa dos nosos crates é rápida.
+incremental = false
 
 # As dependencias non se depuran: sen información de depuración propia.
 [profile.dev.package."*"]

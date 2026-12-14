@@ -2,7 +2,7 @@
   import type { Category } from "../engine";
   import type { FileEntry } from "../files";
   import { t } from "../i18n";
-  import { formatBytes, CATEGORY_LABELS, PLAIN_TEXT, OFFICE_EXTS, SUBTITLE_EXTS } from "../formats";
+  import { formatBytes, CATEGORY_LABELS, PLAIN_TEXT, OFFICE_EXTS, SUBTITLE_EXTS, BOOK_EXTS, COMIC_EXTS } from "../formats";
   import ToolStrip from "./ui/ToolStrip.svelte";
   import FormBar from "./ui/FormBar.svelte";
   import InfoTip from "./ui/InfoTip.svelte";
@@ -28,6 +28,9 @@
   import ResizeSection from "./tools/ResizeSection.svelte";
   import FlowSection from "./tools/FlowSection.svelte";
   import PdfMetaSection from "./tools/PdfMetaSection.svelte";
+  import BookMetaSection from "./tools/BookMetaSection.svelte";
+  import BookImagesSection from "./tools/BookImagesSection.svelte";
+  import BookCompressSection from "./tools/BookCompressSection.svelte";
   import StitchSection from "./tools/StitchSection.svelte";
   import SliceSection from "./tools/SliceSection.svelte";
   import TagsSection from "./tools/TagsSection.svelte";
@@ -97,6 +100,12 @@
               tab("pdfmeta", "Metadatos"),
               tab("info", "Información"),
             ]
+          : ext === "epub"
+            ? [tab("convert", "Converter"), tab("bookmeta", "Metadatos"), tab("bookimg", "Extraer"), tab("bookcompress", "Comprimir"), tab("info", "Información")]
+          : BOOK_EXTS.includes(ext)
+            ? [tab("convert", "Converter"), tab("bookimg", "Extraer"), tab("info", "Información")]
+          : COMIC_EXTS.includes(ext)
+            ? [tab("convert", "Converter"), tab("bookimg", "Extraer"), tab("bookcompress", "Comprimir"), tab("info", "Información")]
           : SUBTITLE_EXTS.includes(first?.ext ?? "")
             ? [tab("convert", "Converter"), tab("edit", "Resincronizar"), tab("info", "Información")]
             : PLAIN_TEXT.includes(first?.ext ?? "") || OFFICE_EXTS.includes(first?.ext ?? "")
@@ -143,11 +152,13 @@
   }
 
   /** Algunhas pestanas agrupan ferramentas parecidas: un selector enriba escolle cal. */
-  function modesFor(tab: string, pdf: boolean, many: boolean, cat: Category | null, tt: (k: string) => string): { value: string; label: string }[] {
+  function modesFor(tab: string, pdf: boolean, many: boolean, cat: Category | null, tt: (k: string) => string, ext = ""): { value: string; label: string }[] {
     const m = (value: string, label: string) => ({ value, label: tt(label) });
     // Un vídeo (ou varios) pódese converter a MP4 co perfil que máis lle conveña (comprimindo) ou a outro formato.
     if (tab === "convert" && cat === "video" && !pdf) return [m("mp4", "A MP4"), m("format", "A outro formato")];
     if (many) return [];
+    // Un EPUB deixa sacar só a portada ou todas as imaxes; o FB2 só a portada e o CBZ só as páxinas.
+    if (tab === "bookimg" && ext === "epub") return [m("cover", "Portada"), m("images", "Imaxes")];
     if (!pdf) {
       if (tab === "subtitles" && cat === "video") return [m("embed", "Incrustar"), m("burn", "Queimar"), m("extract", "Extraer")];
       // O son ten dúas tarefas: axustalo (volume, ruído, efectos) ou cortar os silencios.
@@ -164,7 +175,7 @@
     }
   }
   const sub: Record<string, string> = {};
-  $: modes = modesFor(current, isPdf, multi, category, $t);
+  $: modes = modesFor(current, isPdf, multi, category, $t, first?.ext ?? "");
   $: if (modes.length && !modes.some((x) => x.value === sub[current])) sub[current] = modes[0].value;
   $: mode = modes.length ? sub[current] : "";
   // O historial conta cada cambio co ficheiro e o menú onde se fixo.
@@ -176,7 +187,7 @@
   // Ctrl+K: lista das ferramentas dispoñibles e salto directo a unha delas.
   $: toolActions.set(
     tabs.flatMap((tb) => {
-      const ms = modesFor(tb.id, isPdf, multi, category, $t);
+      const ms = modesFor(tb.id, isPdf, multi, category, $t, first?.ext ?? "");
       return ms.length ? ms.map((m) => ({ id: `${tb.id}:${m.value}`, label: `${tb.label} · ${m.label}`, tab: tb.id, mode: m.value })) : [{ id: tb.id, label: tb.label, tab: tb.id }];
     }),
   );
@@ -271,6 +282,12 @@
           <RestoreSection file={first} />
         {:else if current === "pdfmeta" && first && isPdf}
           <PdfMetaSection file={first} />
+        {:else if current === "bookmeta" && first}
+          <BookMetaSection file={first} />
+        {:else if current === "bookimg" && first}
+          <BookImagesSection file={first} mode={mode === "images" ? "images" : "cover"} />
+        {:else if current === "bookcompress" && first}
+          <BookCompressSection file={first} />
         {:else if current === "tags" && first && category === "audio"}
           <TagsSection file={first} />
         {:else if current === "sound" && mode === "silence" && first}

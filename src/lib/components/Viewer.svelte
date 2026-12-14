@@ -3,7 +3,7 @@
   import { t, tr } from "../i18n";
   import { removeFile, reimportFile, reloadTick } from "../files";
   import { revealInFolder } from "../engine";
-  import { formatBytes, OFFICE_EXTS } from "../formats";
+  import { formatBytes, OFFICE_EXTS, BOOK_EXTS, COMIC_EXTS } from "../formats";
   import Icon from "./Icon.svelte";
 
   export let file: FileEntry;
@@ -17,6 +17,8 @@
     text: () => import("./viewers/TextViewer.svelte"),
     model: () => import("./viewers/ModelViewer.svelte"),
     office: () => import("./viewers/OfficeViewer.svelte"),
+    book: () => import("./viewers/BookViewer.svelte"),
+    comic: () => import("./viewers/ComicViewer.svelte"),
   };
 
   function kindOf(f: FileEntry): string | null {
@@ -24,6 +26,8 @@
     if (f.category === "audio" || f.category === "video") return "media";
     if (f.category === "documento" && f.ext === "pdf") return "pdf";
     if (f.category === "documento" && OFFICE_EXTS.includes(f.ext)) return "office";
+    if (f.category === "documento" && BOOK_EXTS.includes(f.ext)) return "book";
+    if (f.category === "documento" && COMIC_EXTS.includes(f.ext)) return "comic";
     if (f.category === "documento" && (f.ext === "html" || f.ext === "htm" || f.ext === "svg")) return "html";
     if (f.category === "documento") return "text";
     if (f.category === "modelo3d") return "model";

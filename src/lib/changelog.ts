@@ -19,6 +19,20 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.3.0",
+    date: "2026-12-15",
+    title: {
+      gl: "Libros, cómics e fluxos de vídeo",
+      es: "Libros, cómics y flujos de vídeo",
+      en: "Books, comics and video flows",
+    },
+    changes: [
+      { kind: "new", gl: "Libros EPUB e FB2 e cómics CBZ: visor, información, conversión a TXT, Markdown, PDF ou EPUB, extraer a portada e as imaxes, comprimir as imaxes e, nos EPUB, editar os metadatos e a portada.", es: "Libros EPUB y FB2 y cómics CBZ: visor, información, conversión a TXT, Markdown, PDF o EPUB, extraer la portada y las imágenes, comprimir las imágenes y, en los EPUB, editar los metadatos y la portada.", en: "EPUB and FB2 books and CBZ comics: viewer, information, conversion to TXT, Markdown, PDF or EPUB, extracting the cover and images, compressing the images and, for EPUB, editing the metadata and cover." },
+      { kind: "new", gl: "Os fluxos de vídeo poden unir varios vídeos nun só (sen recodificar ou recodificando, como queiras) e limitar o tamaño do resultado, por exemplo por baixo de 2 GB.", es: "Los flujos de vídeo pueden unir varios vídeos en uno (sin recodificar o recodificando, como quieras) y limitar el tamaño del resultado, por ejemplo por debajo de 2 GB.", en: "Video flows can join several videos into one (with or without re-encoding, as you prefer) and limit the size of the result, for example under 2 GB." },
+      { kind: "better", gl: "Os termos de uso e a privacidade aclaran que a app é só unha ferramenta e que o uso dos ficheiros é responsabilidade de quen os usa.", es: "Los términos de uso y la privacidad aclaran que la app es solo una herramienta y que el uso de los archivos es responsabilidad de quien los usa.", en: "The terms of use and privacy policy make clear that the app is only a tool and that how files are used is the user's responsibility." },
+    ],
+  },
+  {
     version: "0.2.9",
     date: "2026-12-14",
     title: {

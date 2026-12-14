@@ -144,7 +144,7 @@ export async function launch({ tessdata = false } = {}) {
     },
     /**
      * Enlaza no perfil illado as extensións xa descargadas dunha caché (`TRASNO_E2E_TOOLS`: un cartafol coma o de datos da app,
-     * con `whisper`, `yt-dlp` e `models`; énchese con `cargo test -p trasno-engine --test extensiones -- --ignored`). Devolve `false` se
+     * con `whisper`, `yt-dlp` e `models`; énchese con `cargo test -p trasno-engine --test serie -- extensiones:: --ignored`). Devolve `false` se
      * non hai caché. Despois hai que facer `reload()` para que a interface as vexa.
      */
     useTools() {

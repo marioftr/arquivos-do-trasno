@@ -6569,7 +6569,7 @@ dependencies = [
 
 [[package]]
 name = "trasno"
-version = "0.2.9"
+version = "0.3.0"
 dependencies = [
  "arboard",
  "serde",
@@ -6585,8 +6585,9 @@ dependencies = [
 
 [[package]]
 name = "trasno-engine"
-version = "0.2.9"
+version = "0.3.0"
 dependencies = [
+ "base64 0.22.1",
  "color_quant",
  "encoding_rs",
  "image",

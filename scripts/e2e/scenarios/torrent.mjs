@@ -1,5 +1,5 @@
 // Torrents na app real: abrir un .torrent na pestana Torrents (aparte das ligazóns) (sen yt-dlp nin FFmpeg), ver o nome e os ficheiros, marcar cales e cancelar unha
-// descarga que non avanza sen deixar restos. A descarga de verdade (con sementador local) probase no motor (tests/torrent.rs).
+// descarga que non avanza sen deixar restos. A descarga de verdade (con sementador local) probase no motor (tests/it/torrent.rs).
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";

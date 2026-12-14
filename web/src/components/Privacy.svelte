@@ -10,6 +10,12 @@
       ps: [$t("Os ficheiros que elixes procésanse no teu aparello, dentro do navegador. Non se envían a ningún servidor."), $t("Non hai contas, publicidade nin rastrexadores.")],
     },
     {
+      id: "use",
+      icon: "gear",
+      title: $t("Uso dos ficheiros"),
+      ps: [$t("Esta web é só unha ferramenta: acepta os ficheiros que lle das. O uso que lles dás, e que teñas dereito a facelo, é responsabilidade túa; o proxecto non se fai responsable dun uso non autorizado.")],
+    },
+    {
       id: "engines",
       icon: "download",
       title: $t("Motores e modelos"),
