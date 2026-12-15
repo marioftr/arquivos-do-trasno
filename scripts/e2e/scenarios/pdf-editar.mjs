@@ -35,8 +35,28 @@ async function pagesText(file) {
   return out;
 }
 
+/** A letra (nome do obxecto de tipografía do PDF: «ABCDEF+Calibri» se vai subconxuntada e incrustada) do texto que contén `needle`. */
+async function fontOfText(file, needle, pageNo = 1) {
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(file)), verbosity: 0 }).promise;
+  const page = await doc.getPage(pageNo);
+  const tc = await page.getTextContent();
+  await page.getOperatorList();
+  const it = tc.items.find((i) => i.str.includes(needle));
+  const name = it ? page.commonObjs.get(it.fontName)?.name : null;
+  await doc.destroy();
+  return name ?? null;
+}
+/** Letras e posicións (x, y en puntos) do texto que contén `needle`. */
+async function itemOf(file, needle, pageNo = 1) {
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(file)), verbosity: 0 }).promise;
+  const tc = await (await doc.getPage(pageNo)).getTextContent();
+  const it = tc.items.find((i) => i.str.includes(needle));
+  await doc.destroy();
+  return it ? { x: it.transform[4], y: it.transform[5], w: it.width, size: Math.hypot(it.transform[2], it.transform[3]) } : null;
+}
+
 export default {
-  about: "Editar texto de PDF: Word, Edge, pdf-lib, páxinas xiradas e dixitalizacións, lido despois con pdf.js",
+  about: "Editar texto de PDF no sitio: Word, Edge, pdf-lib, páxinas xiradas e dixitalizacións, lido despois con pdf.js",
   async run(app, c) {
     for (const f of ["word", "edge", "pdflib", "scan"]) fs.copyFileSync(path.join(FIX, `${f}.pdf`), path.join(app.media, `${f}.pdf`));
     const exists = async (n) => {
@@ -67,7 +87,8 @@ export default {
     };
     const area = () => app.ev(`document.querySelector('.stack textarea')?.value ?? null`);
     const setText = (v) => app.ev(`(()=>{const t=document.querySelector('.stack textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,${JSON.stringify(v)}); t.dispatchEvent(new Event('input',{bubbles:true})); return 'ok'})()`);
-    const family = () => app.ev(`(()=>{const s=document.querySelector('.stack select[aria-label="Letra"]'); return s ? s.value : null})()`);
+    const note = () => app.ev(`document.querySelector('.stack .note')?.textContent ?? ''`);
+    const waitNote = (re, what) => app.waitFor(`/${re}/.test(document.querySelector('.stack .note')?.textContent ?? '')`, what, 20000);
     const preview = (page = 1) => app.ev(`[...document.querySelectorAll('.pages .pg:nth-child(${page}) svg text')].map(t=>t.textContent).join('|')`);
     const view = async (name, shot) => {
       await app.open(path.join(app.media, name));
@@ -87,13 +108,17 @@ export default {
     await clickText("Contrato de servizos");
     await app.waitFor(`document.querySelector('.stack textarea')?.value === 'Contrato de servizos'`, "o texto escollido co clic", 20000);
     c.ok(true, "un clic nun título escolle esa liña e enche o campo co texto");
-    const fam = await family();
-    c.ok(/^sys:Calibri$/.test(fam ?? ""), "adiviña a letra do PDF (Calibri, instalada no sistema)", String(fam));
+    await waitNote("Escríbese coa letra do PDF \\(Calibri-Bold, 20 pt\\)", "a letra do PDF");
+    c.ok(true, "le a letra do texto antigo do propio PDF (Calibri-Bold, 20 pt) e di que escribirá con ela");
+    c.ok(await app.ev(`!document.querySelector('.stack select[aria-label="Letra"]')`), "con «Do PDF» non se pide escoller letra");
+    c.ok(await app.ev(`(document.querySelector('[role=tab][title="Editar texto"] svg')?.innerHTML ?? '').includes('M15.5 8.5h5')`), "a pestana ten a súa icona (texto e cursor), non a de axustes");
     await app.waitFor(`document.querySelector('.stack input[aria-label="Tamaño"]')?.value`, "o tamaño");
     c.ok(Number(await app.ev(`document.querySelector('.stack input[aria-label="Tamaño"]').value`)) === 20, "adiviña o tamaño (20 pt)");
     await app.waitFor(`[...document.querySelectorAll('.pages .pg:nth-child(1) .ov')].filter(e=>e.style.zIndex==='4').length >= 15`, "a proba do que se quita (as letras do título)", 20000);
     c.ok(true, "o visor amosa as letras que desaparecen de verdade");
     await setText("Acordo de servizos ñ €");
+    await waitNote("non ten todas as letras novas", "o aviso de que a letra do PDF non ten todas as letras");
+    c.ok(true, "con letras que o subconxunto do PDF non ten, avisa de que usará a máis parecida");
     await app.waitFor(`[...document.querySelectorAll('.pages .pg:nth-child(1) svg text')].some(t=>t.textContent==='Acordo de servizos ñ €')`, "o texto novo no visor");
     c.ok(true, "o texto novo vese no visor mentres se escribe");
     if (process.env.TRASNO_SHOTS) await app.shot("editar-word.png");
@@ -124,9 +149,17 @@ export default {
     c.ok(w.includes("Acordo de servizos ñ €") && !w.includes("Contrato de servizos"), "o título novo está e o antigo non", w);
     c.ok(w.includes("1.200") && !/\b900\b/.test(w), "a cela da táboa cambiou", w);
     c.ok(w.includes("Concepto") && w.includes("Importe") && w.includes("Servizo"), "o resto da táboa segue igual", w);
-    c.ok(/Un Dous Tres/.test(w) && !/bloque/.test(w), "as dúas liñas arrastradas pasaron a tres (Un, Dous, Tres)", w);
+    {
+      const [un, dous, tres] = [await itemOf(path.join(app.media, "word-editado.pdf"), "Un"), await itemOf(path.join(app.media, "word-editado.pdf"), "Dous"), await itemOf(path.join(app.media, "word-editado.pdf"), "Tres")];
+      c.ok(un && dous && tres && !/bloque/.test(w), "as dúas liñas arrastradas pasaron a tres (Un, Dous, Tres)", w);
+      c.ok(un && dous && tres && Math.abs(un.x - 85.1) < 1 && Math.abs(dous.x - 85.1) < 1 && Math.abs(tres.x - 85.1) < 1 && un.y > dous.y && dous.y > tres.y, "as tres liñas van unha debaixo da outra, aliñadas á esquerda", JSON.stringify([un, dous, tres]));
+    }
     c.ok(w.includes("O prezo total e de 1.250 € e a data de entrega e o 12 de marzo.") && w.includes("Compañía pagará en tres prazos"), "o resto das liñas (Calibri, Times) seguen intactas", w);
     c.ok(sha(word) === wordSha, "o Word orixinal queda igual, byte a byte");
+    {
+      const f = await fontOfText(path.join(app.media, "word-editado.pdf"), "Concepto");
+      c.ok(/^[A-Z]{6}\+/.test(f ?? ""), "o texto que non se tocou segue coa súa letra incrustada orixinal", String(f));
+    }
     await view("word-editado.pdf", "editar-word-resultado.png");
     c.ok(/Gardei|word-editado/.test(await app.ev(`document.body.innerText`)) && !/só o tapei/.test(await app.ev(`document.body.innerText`)), "di que quedou feito, sen avisos de «só tapado»");
 
@@ -140,20 +173,29 @@ export default {
     await setText("Cliente: Xoán Álvarez — Total: 99,90 € “IVE incluído”");
     await clickText("Código: AB-12345");
     await app.waitFor(`document.querySelector('.stack textarea')?.value === 'Código: AB-12345'`, "o código en monoespazada", 20000);
-    c.ok(/Courier|sys:Consolas|sys:Courier/.test((await family()) ?? ""), "a letra monoespazada vai a unha monoespazada", String(await family()));
-    await setText("Código: ZZ-99999");
+    await waitNote("Consolas", "a letra do código");
+    c.ok(true, "le a letra monoespazada do propio PDF (Consolas)", await note());
+    await setText("Código: 45-BA-123");
+    await waitNote("Escríbese coa letra do PDF", "que escribe coa letra do PDF");
+    c.ok(true, "con letras que o PDF xa ten (A, B, cifras…) escribe coa letra do propio PDF");
     await app.click("Dereita");
     await go("Gardar copia con 2 edicións");
     c.ok(await exists("edge-editado.pdf"), "gardouse edge-editado.pdf");
     await app.sleep(500);
     const e = (await pagesText(path.join(app.media, "edge-editado.pdf")))[0];
     c.ok(e.includes("Cliente: Xoán Álvarez — Total: 99,90 € “IVE incluído”") && !e.includes("María Pérez"), "Edge: a liña nova ten acentos, raia, € e comiñas", e);
-    c.ok(e.includes("Código: ZZ-99999") && !e.includes("AB-12345"), "Edge: o código cambiou", e);
+    c.ok(e.includes("Código: 45-BA-123") && !e.includes("AB-12345"), "Edge: o código cambiou", e);
+    {
+      const f = await fontOfText(path.join(app.media, "edge-editado.pdf"), "Código: 45-BA-123");
+      c.ok(/^[A-Z]{6}\+Consolas/.test(f ?? ""), "Edge: o código segue na Consolas incrustada orixinal (cambiouse no sitio, non por riba)", String(f));
+      const g = await fontOfText(path.join(app.media, "edge-editado.pdf"), "Cliente: Xoán");
+      c.ok(g && !/^[A-Z]{6}\+/.test(g), "Edge: a liña con letras novas usa unha letra de reserva completa", String(g));
+    }
     {
       // Aliñado á dereita: o texto novo remata onde rematava o antigo (57,7 + 105,6 = 163,3 pt).
       const doc = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(path.join(app.media, "edge-editado.pdf"))), verbosity: 0 }).promise;
       const tc = await (await doc.getPage(1)).getTextContent();
-      const it = tc.items.find((i) => i.str.includes("ZZ-99999"));
+      const it = tc.items.find((i) => i.str.includes("45-BA-123"));
       c.ok(it && Math.abs(it.transform[4] + it.width - 163.3) < 1.5, "aliñado á dereita: o texto novo remata onde acababa o antigo", it ? String(it.transform[4] + it.width) : "sen texto");
       await doc.destroy();
     }
@@ -197,19 +239,29 @@ export default {
       await app.shot("editar-pdflib-p3.png");
     }
 
-    // ============================================================ fondo transparente: só se quita o texto antigo
+    // ============================================================ onde hai texto non hai fondo que escoller: o fondo da páxina queda como está
     await reset();
     await openEdit("pdflib.pdf");
-    await clickText("Informe trimestral");
-    await app.waitFor(`document.querySelector('.stack textarea')?.value === 'Informe trimestral'`, "o título", 20000);
-    await app.click("Transparente");
-    await setText("Informe anual");
-    await app.waitFor(`[...document.querySelectorAll('.pages .pg:nth-child(1) .ov')].filter(e=>e.style.zIndex==='4').length >= 10`, "a proba", 20000);
+    await clickText("Texto sobre fondo azul claro");
+    await app.waitFor(`document.querySelector('.stack textarea')?.value === 'Texto sobre fondo azul claro'`, "o texto sobre o fondo azul", 20000);
+    await waitNote("Escríbese coa letra do PDF \\(Helvetica", "a letra Helvetica");
+    c.ok(await app.ev(`![...document.querySelectorAll('.stack label, .stack .lab, .stack legend, .stack span')].some(e=>e.textContent.trim()==='Fondo')`), "con texto no sitio non se pide fondo");
+    await setText("Fondo azul intacto");
     await go("Gardar copia con 1 edición");
     c.ok(await exists("pdflib-editado (2).pdf"), "gardouse pdflib-editado (2).pdf (o primeiro xa existía: o « (2)» vai ao final)");
     await app.sleep(800);
     const tr = (await pagesText(path.join(app.media, "pdflib-editado (2).pdf")))[0];
-    c.ok(tr.includes("Informe anual") && !tr.includes("Informe trimestral") && tr.includes("Antonio Vazquez"), "con fondo transparente tamén cambia o título e o resto queda igual", tr);
+    c.ok(tr.includes("Fondo azul intacto") && !tr.includes("Texto sobre fondo azul claro") && tr.includes("Antonio Vazquez"), "cambia o texto sobre o fondo e o resto queda igual", tr);
+    {
+      const fo = await fontOfText(path.join(app.media, "pdflib-editado (2).pdf"), "Fondo azul intacto");
+      c.ok(fo === "Helvetica", "queda na Helvetica orixinal do PDF, sen letra nova", String(fo));
+    }
+    await app.open(path.join(app.media, "pdflib-editado (2).pdf"));
+    await app.waitFor(`document.querySelector('.pages .pg:nth-child(1) canvas')?.width > 300`, "a páxina editada", 20000);
+    await app.sleep(2000);
+    // O azul claro da páxina segue aí, ao redor do texto novo: non se pintou ningún rectángulo por riba.
+    const px = await app.ev(`(()=>{const c=document.querySelector('.pages .pg:nth-child(1) canvas'); const g=c.getContext('2d'); const x=Math.floor(c.width*0.075), y=Math.floor(c.height*0.30), w=Math.max(2,Math.floor(c.width*0.02)), h=Math.max(2,Math.floor(c.height*0.01)); const d=g.getImageData(x,y,w,h).data; let r=0,b=0,n=0; for(let i=0;i<d.length;i+=4){r+=d[i];b+=d[i+2];n++;} return [r/n,b/n];})()`);
+    c.ok(px[1] > px[0] + 15, "o fondo azul claro da páxina segue aí ao redor do texto", JSON.stringify(px));
 
     // ============================================================ unha páxina que non se pode limpar: cobre e avisa
     await reset();

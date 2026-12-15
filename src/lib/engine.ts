@@ -749,13 +749,33 @@ export interface PdfTextEdit {
   color: string;
   /** Cor do fondo da zona (#rrggbb) ou null para non pintar fondo. */
   bg: string | null;
+  /** Letra elixida polo usuario; se `customFont` é falso só serve de reserva se a do PDF non ten algunha das letras novas. */
   font: string | null;
   align: "left" | "center" | "right";
+  /** O usuario cambiou a letra, o tamaño ou a cor: se non, o texto novo leva os do texto antigo. */
+  customFont: boolean;
+  customSize: boolean;
+  customColor: boolean;
 }
-export interface EditProbe { cleanable: boolean; why: string; removed: [number, number, number, number][]; image: boolean }
-export interface EditReport { output_path: string; edits: number; removed: number; covered: number }
-/** Que quitaría de verdade cada zona antes de gardar (e se a páxina o permite). */
-export const pdfEditProbe = (input: string, zones: RedactZone[]): Promise<EditProbe[]> => call("pdf_edit_probe", { input, zones });
+export interface EditProbe {
+  cleanable: boolean;
+  why: string;
+  removed: [number, number, number, number][];
+  image: boolean;
+  /** Hai texto na zona que se cambia dentro do fluxo da páxina. */
+  inplace: boolean;
+  /** A letra do texto antigo, o seu tamaño en puntos e a súa cor (#rrggbb) se se sabe. */
+  font: string;
+  size: number;
+  color: string | null;
+  /** O texto novo escríbese coa letra do propio PDF. */
+  kept_font: boolean;
+  /** Letras do texto novo que ningunha letra dispoñible pode escribir. */
+  bad: string;
+}
+export interface EditReport { output_path: string; edits: number; removed: number; covered: number; inplace: number }
+/** Que faría cada edición antes de gardar: o que quitaría, con que letra escribiría e se a páxina o permite. */
+export const pdfEditProbe = (input: string, edits: PdfTextEdit[]): Promise<EditProbe[]> => call("pdf_edit_probe", { input, edits });
 export const pdfEditText = (input: string, output: string, edits: PdfTextEdit[], overwrite = false): Promise<EditReport> => call("pdf_edit_text", { input, output, overwrite, edits });
 export interface IconOptions { windows: boolean; mac: boolean; web: boolean; png: boolean; fit: boolean }
 export interface IconReport { folder: string; files: string[]; bytes_written: number; source_side: number }

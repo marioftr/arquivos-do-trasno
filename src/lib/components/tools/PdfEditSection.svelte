@@ -9,7 +9,7 @@
   import { fallo, fileNameOf, listo, TRASNO } from "../../formats";
   import { t, tr } from "../../i18n";
   import { createJob } from "../../job";
-  import { guessFont, fontNameOf, layout, pickAt, pickIn, sampleColors, unsupportedChars, type Align, type Pick } from "../../pdfEdit";
+  import { guessFont, fontNameOf, layout, pickAt, pickIn, sampleColors, type Align, type Pick } from "../../pdfEdit";
   import { openPdf, readPages, type PageText } from "../../pdfText";
   import { toast } from "../../toasts";
   import { rgbOf, type Bg } from "../../transparency";
@@ -23,8 +23,9 @@
   import PanelInfo from "../ui/PanelInfo.svelte";
   import Segmented from "../ui/Segmented.svelte";
 
-  /** Editar o texto dun PDF directamente: un clic nun texto (ou unha zona arrastrada) e escríbese o novo no seu sitio. O texto
-   *  antigo quítase do ficheiro (o motor di se a páxina o permite); se non, só se tapa e avísase. */
+  /** Editar o texto dun PDF de verdade: un clic nun texto (ou unha zona arrastrada) e o texto cámbiase dentro do propio PDF, coa
+   *  letra, o tamaño e a cor do orixinal. Só onde non hai texto (unha dixitalización) vai por riba. O motor (`pdfEditProbe`) di
+   *  en cada momento que letra usaría e se a páxina o permite. */
   export let file: FileEntry;
 
   interface Item {
@@ -48,7 +49,14 @@
     bgColor: string;
     align: Align;
     leading: number;
+    /** «pdf»: a letra do texto antigo; «own»: a que se escolla aquí. */
+    fontMode: "pdf" | "own";
+    /** Tamaño e cor co que se creou: se non se tocan, o texto novo leva os do PDF. */
+    size0: number;
+    color0: string;
     probe: engine.EditProbe | null;
+    /** A edición coa que se fixo `probe`: se xa non coincide co que hai agora, a proba está vella. */
+    probeKey: string;
   }
 
   loadFonts();
@@ -82,14 +90,15 @@
   const zonePt = (it: Item) => ({ x: (it.x / 100) * it.pw, y: (it.y / 100) * it.ph, w: (it.w / 100) * it.pw, h: (it.h / 100) * it.ph });
   const spec = (it: Item) => ({ family: it.family, bold: it.bold, italic: it.italic });
 
+  const fresh = (it: Item) => it.probe !== null && it.probeKey === keyOf(it);
+
   /** Cousas que impiden gardar unha edición. */
-  function problems(it: Item, sys: typeof $sysFonts): string[] {
+  function problems(it: Item): string[] {
     const out: string[] = [];
-    const bad = unsupportedChars(it.text);
-    if (bad.length) out.push(tr("A letra non pode escribir: {chars}", { chars: bad.slice(0, 8).join(" ") }));
-    if (it.bg === "transparent" && it.probe && !it.probe.cleanable) out.push(tr("Neste PDF o texto antigo só se pode tapar: escolle un fondo."));
-    if (it.bg === "transparent" && it.probe?.image) out.push(tr("A zona toca unha imaxe: escolle un fondo."));
-    void sys;
+    const p = fresh(it) ? it.probe : null;
+    if (p?.bad) out.push(tr("A letra non pode escribir: {chars}", { chars: [...p.bad].slice(0, 8).join(" ") }));
+    if (p && !p.inplace && it.bg === "transparent" && !p.cleanable) out.push(tr("Neste PDF o texto antigo só se pode tapar: escolle un fondo."));
+    if (p && !p.inplace && it.bg === "transparent" && p.image) out.push(tr("A zona toca unha imaxe: escolle un fondo."));
     return out;
   }
 
@@ -99,6 +108,7 @@
     const lay = layout(zonePt(it), lines.length, it.size, it.leading, it.align);
     return {
       removed: it.probe?.removed ?? [],
+      // O fondo só tapa a vista previa (co texto antigo debaixo); no ficheiro non se pinta onde o texto se cambia no sitio.
       bg: hexOf(it.bg, it.bgColor),
       color: it.color,
       lines,
@@ -152,11 +162,14 @@
       bgColor: col.bg,
       align: "left",
       leading: hit?.leading ?? 0,
+      fontMode: "pdf",
+      size0: size,
+      color0: col.fg,
       probe: null,
+      probeKey: "",
     };
     items = [...items, it];
     selected = it.id;
-    scheduleProbe();
   }
 
   async function pageSize(n: number) {
@@ -194,41 +207,75 @@
   function remove(id: number) {
     items = items.filter((i) => i.id !== id);
     if (selected === id) selected = null;
-    scheduleProbe();
   }
   function move(id: number, r: { x: number; y: number; w: number; h: number }) {
     items = items.map((i) => (i.id === id ? { ...i, ...r, probe: null } : i));
     selected = id;
-    scheduleProbe();
   }
 
-  // ---------------------------------------------------------------- o que se quitaría de verdade
+  // ---------------------------------------------------------------- o que faría o motor
+  /** A edición tal como se lle manda ao motor (para o ensaio e para gardar). */
+  function toEdit(it: Item): engine.PdfTextEdit {
+    const lay = layout(zonePt(it), it.text.split("\n").length, it.size, it.leading, it.align);
+    return {
+      page: it.page,
+      x: it.x,
+      y: it.y,
+      w: it.w,
+      h: it.h,
+      text: it.text,
+      textX: (lay.x / it.pw) * 100,
+      baseline: (lay.baseline / it.ph) * 100,
+      size: it.size,
+      leading: lay.lead,
+      color: it.color,
+      bg: hexOf(it.bg, it.bgColor),
+      font: resolveFont(spec(it)),
+      align: it.align,
+      customFont: it.fontMode === "own",
+      customSize: Math.abs(it.size - it.size0) > 0.05,
+      customColor: it.color.toLowerCase() !== it.color0.toLowerCase(),
+    };
+  }
+  /** O que cambia o que o motor responde (o fondo non). */
+  function keyOf(it: Item): string {
+    const { bg: _bg, ...e } = toEdit(it);
+    return JSON.stringify(e);
+  }
+
   let probeTimer: ReturnType<typeof setTimeout> | undefined;
   let probeRun = 0;
+  // Cada vez que algo cambia (zona, texto, letra, tamaño, cor, aliñado) o motor volve ensaiar.
+  $: if (items) scheduleProbe();
   function scheduleProbe() {
+    if (!items.some((i) => i.probeKey !== keyOf(i))) return;
     clearTimeout(probeTimer);
-    probeTimer = setTimeout(runProbe, 250);
+    probeTimer = setTimeout(runProbe, 350);
   }
   async function runProbe() {
     const mine = ++probeRun;
-    const list = items;
+    const list = items.filter((i) => i.probeKey !== keyOf(i)).map((i) => ({ id: i.id, key: keyOf(i), edit: toEdit(i) }));
     if (!list.length) return;
     try {
-      const r = await engine.pdfEditProbe(file.path, list.map((i) => ({ page: i.page, x: i.x, y: i.y, w: i.w, h: i.h })));
+      const r = await engine.pdfEditProbe(file.path, list.map((l) => l.edit));
       if (mine !== probeRun || disposed) return;
       items = items.map((i) => {
         const k = list.findIndex((l) => l.id === i.id);
-        const same = k >= 0 && list[k].x === i.x && list[k].y === i.y && list[k].w === i.w && list[k].h === i.h;
-        return same ? { ...i, probe: r[k] } : i;
+        return k >= 0 ? { ...i, probe: r[k], probeKey: list[k].key } : i;
       });
     } catch {
-      // Sen proba, só falta o aviso do que se quitaría: ao gardar o motor volve comprobalo.
+      // Sen ensaio, só falta o aviso: ao gardar o motor volve comprobalo. Marcase como visto para non repetir sen parar.
+      if (mine !== probeRun || disposed) return;
+      items = items.map((i) => {
+        const k = list.findIndex((l) => l.id === i.id);
+        return k >= 0 ? { ...i, probeKey: list[k].key } : i;
+      });
     }
   }
 
   // ---------------------------------------------------------------- gardar
   $: idx = items.findIndex((i) => i.id === selected);
-  $: errors = items.map((i) => problems(i, $sysFonts));
+  $: errors = items.map((i) => problems(i));
   $: canSave = items.length > 0 && errors.every((e) => !e.length);
   $: onlyCovered = items.filter((i) => i.probe && !i.probe.cleanable).length;
   const snippet = (s: string) => s.replace(/\s+/g, " ").trim() || "—";
@@ -238,26 +285,7 @@
       const out = await askOutput(file, tr("-editado"), "pdf");
       if (!out) return;
       await job.run(TRASNO.traballando, fallo("editando"), async () => {
-        const edits: engine.PdfTextEdit[] = items.map((it) => {
-          const lay = layout(zonePt(it), it.text.split("\n").length, it.size, it.leading, it.align);
-          return {
-            page: it.page,
-            x: it.x,
-            y: it.y,
-            w: it.w,
-            h: it.h,
-            text: it.text,
-            textX: (lay.x / it.pw) * 100,
-            baseline: (lay.baseline / it.ph) * 100,
-            size: it.size,
-            leading: lay.lead,
-            color: it.color,
-            bg: hexOf(it.bg, it.bgColor),
-            font: resolveFont(spec(it)),
-            align: it.align,
-          };
-        });
-        const r = await engine.pdfEditText(file.path, out, edits, true);
+        const r = await engine.pdfEditText(file.path, out, items.map(toEdit), true);
         const covered = r.covered ? `\n${tr("Non puiden quitar o texto antigo de {n} {n:edición|edicións}: só o tapei e segue no ficheiro.", { n: r.covered })}` : "";
         return `${listo()} ${fileNameOf(r.output_path)}${covered}`;
       });
@@ -267,7 +295,7 @@
   }
 </script>
 
-<PanelInfo text={$t("Clic nun texto para editalo ou arrastra para marcar unha zona. O texto antigo quítase do ficheiro e o novo escríbese no seu sitio.")} />
+<PanelInfo text={$t("Clic nun texto para editalo ou arrastra para marcar unha zona. Cámbiase dentro do PDF, coa letra, o tamaño e a cor de orixe.")} />
 
 <div class="stack">
   {#if items.length}
@@ -291,9 +319,21 @@
         <span class="lab">{$t("Texto")}</span>
         <textarea rows="3" bind:value={items[idx].text}></textarea>
       </label>
-      <FontPicker label={$t("Letra")} bind:family={items[idx].family} bind:bold={items[idx].bold} bind:italic={items[idx].italic} defFamily="Helvetica" />
+      {#if items[idx].probe?.inplace}
+        <Segmented
+          label={$t("Letra")}
+          options={[
+            { value: "pdf", label: $t("Do PDF") },
+            { value: "own", label: $t("Outra") },
+          ]}
+          bind:value={items[idx].fontMode}
+        />
+      {/if}
+      {#if items[idx].fontMode === "own" || !items[idx].probe?.inplace}
+        <FontPicker label={items[idx].probe?.inplace ? "" : $t("Letra")} bind:family={items[idx].family} bind:bold={items[idx].bold} bind:italic={items[idx].italic} defFamily="Helvetica" />
+      {/if}
       <div class="pair">
-        <NumberField label={$t("Tamaño")} unit="pt" min={2} max={300} step={0.5} bind:value={items[idx].size} def={12} />
+        <NumberField label={$t("Tamaño")} unit="pt" min={2} max={300} step={0.5} bind:value={items[idx].size} def={items[idx].size0} />
         <ColorField label={$t("Cor")} bind:value={items[idx].color} />
       </div>
       <Segmented
@@ -305,10 +345,23 @@
         ]}
         bind:value={items[idx].align}
       />
-      <BackgroundPicker transparent label={$t("Fondo")} info={$t("Transparente só quita o texto antigo e deixa o fondo como está. Non vale se o texto está nunha imaxe.")} bind:value={items[idx].bg} bind:color={items[idx].bgColor} />
+      {#if items[idx].probe && !items[idx].probe.inplace}
+        <BackgroundPicker transparent label={$t("Fondo")} info={$t("Transparente só quita o texto antigo e deixa o fondo como está. Non vale se o texto está nunha imaxe.")} bind:value={items[idx].bg} bind:color={items[idx].bgColor} />
+      {/if}
       {#each errors[idx] ?? [] as m}<p class="warn" role="alert">{m}</p>{/each}
-      {#if items[idx].probe && !items[idx].probe.cleanable && items[idx].bg !== "transparent"}
-        <p class="warn">{$t("Neste PDF o texto antigo só se pode tapar: seguirá no ficheiro.")}</p>
+      {#if items[idx].probe}
+        {@const p = items[idx].probe}
+        {#if !p.cleanable}
+          <p class="warn">{$t("Neste PDF o texto antigo só se pode tapar: seguirá no ficheiro.")}</p>
+        {:else if p.inplace && items[idx].fontMode === "pdf"}
+          <p class="note">
+            {p.kept_font
+              ? tr("Escríbese coa letra do PDF ({font}, {size} pt).", { font: p.font, size: Math.round(p.size * 10) / 10 })
+              : tr("A letra do PDF ({font}) non ten todas as letras novas: úsase a máis parecida.", { font: p.font })}
+          </p>
+        {:else if !p.inplace}
+          <p class="note">{$t("Aquí non hai texto que cambiar: o novo escríbese por riba.")}</p>
+        {/if}
       {/if}
     </div>
   {/if}
@@ -335,5 +388,6 @@
   .lab { font-size: var(--fs-sm); color: var(--text-muted); }
   textarea { width: 100%; resize: vertical; min-height: 4.2rem; background: var(--bg-input); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0.4rem 0.6rem; font: inherit; font-size: var(--fs-md); }
   textarea:focus { outline: none; border-color: var(--accent); }
+  .note { margin: 0; font-size: var(--fs-sm); color: var(--text-muted); }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; align-items: end; }
 </style>

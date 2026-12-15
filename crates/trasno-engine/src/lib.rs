@@ -41,6 +41,7 @@ pub mod office;
 pub mod office_text;
 pub mod pdf;
 pub mod pdf_edit;
+mod pdf_inplace;
 pub mod pdf_meta;
 pub mod pdf_more;
 pub mod pdf_redact;

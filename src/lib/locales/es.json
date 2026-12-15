@@ -2868,7 +2868,6 @@
   "Aí non hai texto. Arrastra sobre a páxina para marcar a zona onde escribir.": "Ahí no hay texto. Arrastra sobre la página para marcar la zona donde escribir.",
   "Non puiden ler o texto desa páxina.": "No pude leer el texto de esa página.",
   "Non puiden quitar o texto antigo de {n} {n:edición|edicións}: só o tapei e segue no ficheiro.": "No pude quitar el texto antiguo de {n} {n:edición|ediciones}: solo lo tapé y sigue en el archivo.",
-  "Clic nun texto para editalo ou arrastra para marcar unha zona. O texto antigo quítase do ficheiro e o novo escríbese no seu sitio.": "Clic en un texto para editarlo o arrastra para marcar una zona. El texto antiguo se quita del archivo y el nuevo se escribe en su sitio.",
   "Edicións": "Ediciones",
   "Quitar esta edición": "Quitar esta edición",
   "Aliñar": "Alinear",
@@ -2883,8 +2882,13 @@
   "O tamaño da letra non vale.": "El tamaño de la letra no vale.",
   "Unha cor non é hexadecimal (#rrggbb).": "Un color no es hexadecimal (#rrggbb).",
   "O aliñado non vale.": "La alineación no vale.",
-  "O texto leva letras que o PDF non pode escribir con esta letra.": "El texto lleva letras que el PDF no puede escribir con esta letra.",
   "Non hai ningunha edición que gardar.": "No hay ninguna edición que guardar.",
   "Non podo quitar o texto antigo desta páxina sen cubrilo: elixe un fondo.": "No puedo quitar el texto antiguo de esta página sin cubrirlo: elige un fondo.",
-  "A letra elixida non ten algunhas das letras do texto.": "La letra elegida no tiene algunas de las letras del texto."
+  "A letra elixida non ten algunhas das letras do texto.": "La letra elegida no tiene algunas de las letras del texto.",
+  "Clic nun texto para editalo ou arrastra para marcar unha zona. Cámbiase dentro do PDF, coa letra, o tamaño e a cor de orixe.": "Clic en un texto para editarlo o arrastra para marcar una zona. Se cambia dentro del PDF, con la letra, el tamaño y el color de origen.",
+  "Do PDF": "Del PDF",
+  "Escríbese coa letra do PDF ({font}, {size} pt).": "Se escribe con la letra del PDF ({font}, {size} pt).",
+  "A letra do PDF ({font}) non ten todas as letras novas: úsase a máis parecida.": "La letra del PDF ({font}) no tiene todas las letras nuevas: se usa la más parecida.",
+  "Aquí non hai texto que cambiar: o novo escríbese por riba.": "Aquí no hay texto que cambiar: el nuevo se escribe encima.",
+  "O texto leva letras que o PDF non pode escribir con ningunha letra dispoñible.": "El texto lleva letras que el PDF no puede escribir con ninguna letra disponible."
 }

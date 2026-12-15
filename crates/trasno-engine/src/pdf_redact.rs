@@ -9,7 +9,8 @@ use crate::pdf_more::{annots_of, deref, dict_at, num, rect_of, set_annots};
 use lopdf::content::{Content, Operation};
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream, StringFormat};
 use serde::Deserialize;
-use std::collections::HashMap;
+use crate::pdf_inplace::{base_name, build_codec, Codec, GroupCtx, Plan, Run};
+use std::collections::{HashMap, HashSet};
 
 /// Unha zona a tapar, en porcentaxe da páxina tal como se ve (orixe arriba á esquerda).
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -21,12 +22,12 @@ pub struct Zone {
     pub h: f32,
 }
 
-type M = [f32; 6];
+pub(crate) type M = [f32; 6];
 const IDENT: M = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
 type Rect = [f32; 4];
 
 /// `p` primeiro e despois `q` (os puntos son filas: [x y 1] × M).
-fn mul(p: &M, q: &M) -> M {
+pub(crate) fn mul(p: &M, q: &M) -> M {
     [
         p[0] * q[0] + p[1] * q[2],
         p[0] * q[1] + p[1] * q[3],
@@ -57,15 +58,34 @@ fn hit_zone(b: Rect, zones: &[Rect]) -> Option<usize> {
     zones.iter().position(|z| b[0] < z[2] && b[2] > z[0] && b[1] < z[3] && b[3] > z[1])
 }
 
+/// Como se tratan as letras que caen nunha zona.
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mode {
+    /// Tapar: quítase toda letra que toque a zona e o oco mantense.
+    #[default]
+    Redact,
+    /// Ensaio de editar no sitio: só mide (grupos, tipografías usadas); non cambia nada.
+    Dry,
+    /// Editar no sitio: o texto novo vai onde estaba o antigo (ver `pdf_inplace`).
+    Edit,
+}
+
 /// Opcións e resultados de limpar unha páxina.
 #[derive(Default)]
 pub(crate) struct CleanOpts {
     /// Deixar as anotacións que tocan as zonas (editar texto: as ligazóns seguen sendo ligazóns).
     pub keep_annots: bool,
+    pub mode: Mode,
+    /// O que se escribe no sitio (só en `Mode::Edit`).
+    pub plan: Option<Plan>,
     /// As caixas das letras que se quitaron (espazo da páxina sen xirar), coa zona que as tocou.
     pub glyphs: Vec<(usize, Rect)>,
     /// As zonas que tocan unha imaxe.
     pub images: Vec<usize>,
+    /// Por zona: canto texto (en unidades do espazo do texto) quitou cada liña seguida do texto antigo.
+    pub seen_groups: Vec<Vec<f32>>,
+    /// Códigos mostrados na páxina por cada tipografía.
+    pub seen_used: HashMap<Vec<u8>, HashSet<u32>>,
 }
 
 // ------------------------------------------------------------------ xeometría da páxina
@@ -161,15 +181,19 @@ enum Widths {
     Std(&'static [u16; 224]),
     Cid { dw: f32, w: HashMap<u32, f32> },
 }
-struct FontInfo {
-    two_byte: bool,
+pub(crate) struct FontInfo {
+    pub(crate) two_byte: bool,
     asc: f32,
     desc: f32,
     widths: Widths,
+    /// Como escribir letras novas con esta tipografía (só se pide ao editar).
+    pub(crate) codec: Option<Codec>,
+    /// Nome sen o prefixo de subconxunto.
+    pub(crate) base: String,
 }
 impl FontInfo {
     /// Ancho do glifo en «em» (1 = o tamaño da letra).
-    fn width(&self, code: u32) -> f32 {
+    pub(crate) fn width(&self, code: u32) -> f32 {
         match &self.widths {
             Widths::Fixed(w) => *w,
             Widths::Std(t) => code.checked_sub(32).and_then(|i| t.get(i as usize)).copied().unwrap_or(0) as f32 / 1000.0,
@@ -183,7 +207,7 @@ impl FontInfo {
     }
 }
 
-fn load_font(doc: &Document, d: &Dictionary) -> std::result::Result<FontInfo, String> {
+fn load_font(doc: &Document, d: &Dictionary, with_codec: bool) -> std::result::Result<FontInfo, String> {
     let sub = match d.get(b"Subtype").ok().map(|o| deref(doc, o)) {
         Some(Object::Name(n)) => n.clone(),
         _ => Vec::new(),
@@ -238,7 +262,7 @@ fn load_font(doc: &Document, d: &Dictionary) -> std::result::Result<FontInfo, St
                 }
             }
             let (asc, dsc) = metrics(descriptor_of(&desc).as_ref());
-            Ok(FontInfo { two_byte: true, asc, desc: dsc, widths: Widths::Cid { dw, w } })
+            Ok(FontInfo { two_byte: true, asc, desc: dsc, widths: Widths::Cid { dw, w }, codec: if with_codec { build_codec(doc, d) } else { None }, base: base_name(doc, d) })
         }
         b"Type3" => Err("tipografía Type3".into()),
         _ => {
@@ -268,8 +292,54 @@ fn load_font(doc: &Document, d: &Dictionary) -> std::result::Result<FontInfo, St
                     }
                 }
             };
-            Ok(FontInfo { two_byte: false, asc, desc: dsc, widths })
+            Ok(FontInfo { two_byte: false, asc, desc: dsc, widths, codec: if with_codec { build_codec(doc, d) } else { None }, base: base_name(doc, d) })
         }
+    }
+}
+
+/// Unha letra conta como dentro da zona editada se está dentro dun terzo (ao longo da liña) e a metade (de través): así non se
+/// levan as liñas veciñas, cuxas caixas asoman un chisco, nin os espazos do lado.
+fn hit_edit(b: Rect, trm: &M, zones: &[Rect]) -> Option<usize> {
+    let perp_y = trm[3].abs() >= trm[2].abs();
+    zones.iter().position(|z| {
+        let ox = b[2].min(z[2]) - b[0].max(z[0]);
+        let oy = b[3].min(z[3]) - b[1].max(z[1]);
+        if ox <= 0.0 || oy <= 0.0 {
+            return false;
+        }
+        // Na dirección da liña basta un terzo da letra (non se pega ao espazo do lado, que só o roza coa marxe da zona).
+        let (fx, fy) = (ox / (b[2] - b[0]).max(1e-6), oy / (b[3] - b[1]).max(1e-6));
+        if perp_y { fx >= 0.35 && fy >= 0.5 } else { fy >= 0.35 && fx >= 0.5 }
+    })
+}
+
+/// O que se escribe no sitio dun operador de texto: pezas de bytes e números de TJ, e as operacións que van entre medias.
+#[derive(Default)]
+struct Build {
+    parts: Vec<Vec<Operation>>,
+    pieces: Vec<Object>,
+    keep: Vec<u8>,
+}
+impl Build {
+    fn flush_keep(&mut self) {
+        if !self.keep.is_empty() {
+            self.pieces.push(hex(&self.keep));
+            self.keep.clear();
+        }
+    }
+    fn close_tj(&mut self) {
+        self.flush_keep();
+        if !self.pieces.is_empty() {
+            self.parts.push(vec![Operation::new("TJ", vec![Object::Array(std::mem::take(&mut self.pieces))])]);
+        }
+    }
+    fn push_ops(&mut self, ops: Vec<Operation>) {
+        self.close_tj();
+        self.parts.push(ops);
+    }
+    fn finish(mut self) -> Vec<Operation> {
+        self.close_tj();
+        self.parts.into_iter().flatten().collect()
     }
 }
 
@@ -285,6 +355,10 @@ struct Gs {
     rise: f32,
     font: Option<Vec<u8>>,
     fs: f32,
+    /// Modo de debuxo do texto (3 = invisible, como o das dixitalizacións con OCR).
+    tr: i64,
+    /// Operacións que deixan a cor de enchido como está agora (para devolvela despois de escribir noutra cor).
+    fill: Vec<Operation>,
 }
 
 fn floats(ops: &[Object]) -> Option<Vec<f32>> {
@@ -457,14 +531,28 @@ pub(crate) fn clean_page(doc: &mut Document, page: ObjectId, rects: &[Rect], fil
     // Recursos: tipografías e obxectos externos desta páxina (a copia propia permite engadir sen tocar outras páxinas).
     let mut res = doc.get_dictionary(page).ok().and_then(|d| d.get(b"Resources").ok()).and_then(|o| dict_at(doc, o)).unwrap_or_default();
     let mut fonts: HashMap<Vec<u8>, std::result::Result<FontInfo, String>> = HashMap::new();
+    let editing = opts.mode == Mode::Edit;
     if let Some(fd) = res.get(b"Font").ok().and_then(|o| dict_at(doc, o)) {
         for (name, o) in fd.iter() {
-            fonts.insert(name.clone(), dict_at(doc, o).ok_or_else(|| "tipografía ilexible".to_string()).and_then(|d| load_font(doc, &d)));
+            fonts.insert(name.clone(), dict_at(doc, o).ok_or_else(|| "tipografía ilexible".to_string()).and_then(|d| load_font(doc, &d, editing)));
         }
     }
+    let in_place = opts.mode != Mode::Redact;
+    // Por zona: onde vai a liña actual, canto levamos medido dela e as súas puntas.
+    struct Track {
+        p: Option<f32>,
+        groups: usize,
+        start: (f32, f32),
+        end: (f32, f32),
+        xdir: (f32, f32),
+        xscale: f32,
+    }
+    let mut track: Vec<Track> = rects.iter().map(|_| Track { p: None, groups: 0, start: (0.0, 0.0), end: (0.0, 0.0), xdir: (1.0, 0.0), xscale: 1.0 }).collect();
+    opts.seen_groups = rects.iter().map(|_| Vec::new()).collect();
+    let close_group = |t: &Track| -> f32 { ((t.end.0 - t.start.0) * t.xdir.0 + (t.end.1 - t.start.1) * t.xdir.1) / t.xscale.max(1e-6) };
     let mut xobj = res.get(b"XObject").ok().and_then(|o| dict_at(doc, o)).unwrap_or_default();
 
-    let mut gs = Gs { ctm: IDENT, tc: 0.0, tw: 0.0, th: 1.0, tl: 0.0, rise: 0.0, font: None, fs: 0.0 };
+    let mut gs = Gs { ctm: IDENT, tc: 0.0, tw: 0.0, th: 1.0, tl: 0.0, rise: 0.0, font: None, fs: 0.0, tr: 0, fill: Vec::new() };
     let mut stack: Vec<Gs> = Vec::new();
     let (mut tm, mut tlm) = (IDENT, IDENT);
     let mut out: Vec<Operation> = vec![Operation::new("q", vec![])];
@@ -498,6 +586,23 @@ pub(crate) fn clean_page(doc: &mut Document, page: ObjectId, rects: &[Rect], fil
                 if let (Some(Object::Name(n)), Some(s)) = (args.first(), args.get(1).map(num)) {
                     gs.font = Some(n.clone());
                     gs.fs = s;
+                }
+                out.push(op.clone());
+            }
+            "Tr" => {
+                gs.tr = args.first().map(num).unwrap_or(0.0) as i64;
+                out.push(op.clone());
+            }
+            "g" | "rg" | "k" | "cs" => {
+                gs.fill = vec![op.clone()];
+                out.push(op.clone());
+            }
+            "sc" | "scn" => {
+                if gs.fill.first().map(|f| f.operator == "cs").unwrap_or(false) {
+                    gs.fill.truncate(1);
+                    gs.fill.push(op.clone());
+                } else {
+                    gs.fill = vec![op.clone()];
                 }
                 out.push(op.clone());
             }
@@ -557,9 +662,10 @@ pub(crate) fn clean_page(doc: &mut Document, page: ObjectId, rects: &[Rect], fil
                     Some(Err(e)) => return Err(e.clone()),
                     None => return Err("tipografía descoñecida".into()),
                 };
-                let mut pieces: Vec<Object> = Vec::new();
-                let mut keep: Vec<u8> = Vec::new();
+                let mut build = Build::default();
                 let mut changed = false;
+                // Canto avanza o cursor co texto de antes e co de agora (para deixalo onde estaba ao rematar).
+                let (mut old_adv, mut new_adv) = (0.0f32, 0.0f32);
                 let step = if font.two_byte { 2 } else { 1 };
                 let sx = gs.fs * gs.th;
                 for item in items {
@@ -571,45 +677,104 @@ pub(crate) fn clean_page(doc: &mut Document, page: ObjectId, rects: &[Rect], fil
                             for ch in bytes.chunks(step) {
                                 let code = if font.two_byte { u16::from_be_bytes([ch[0], ch[1]]) as u32 } else { ch[0] as u32 };
                                 let w = font.width(code);
-                                let trm = mul(&[sx, 0.0, 0.0, gs.fs, 0.0, gs.rise], &mul(&tm, &gs.ctm));
+                                let m_page = mul(&tm, &gs.ctm);
+                                let trm = mul(&[sx, 0.0, 0.0, gs.fs, 0.0, gs.rise], &m_page);
                                 let b = aabb(&[apply(&trm, 0.0, font.desc), apply(&trm, w, font.desc), apply(&trm, w, font.asc), apply(&trm, 0.0, font.asc)]);
                                 let tx = (w * gs.fs + gs.tc + if !font.two_byte && code == 32 { gs.tw } else { 0.0 }) * gs.th;
-                                if let Some(zi) = hit_zone(b, rects) {
-                                    opts.glyphs.push((zi, b));
-                                    if sx.abs() < 1e-6 {
-                                        return Err("texto sen tamaño".into());
+                                old_adv += tx;
+                                if in_place {
+                                    opts.seen_used.entry(name.clone()).or_default().insert(code);
+                                }
+                                let hit = if in_place { hit_edit(b, &trm, rects) } else { hit_zone(b, rects) };
+                                match hit {
+                                    Some(zi) => {
+                                        opts.glyphs.push((zi, b));
+                                        if sx.abs() < 1e-6 {
+                                            return Err("texto sen tamaño".into());
+                                        }
+                                        changed = true;
+                                        build.flush_keep();
+                                        if in_place && gs.tr != 3 {
+                                            // Texto visible que se cambia no sitio: non deixa oco; o cursor corríxese ao final.
+                                            let t = &mut track[zi];
+                                            let o = apply(&trm, 0.0, 0.0);
+                                            let (ux, uy) = (trm[2], trm[3]);
+                                            let ul = (ux * ux + uy * uy).sqrt().max(1e-6);
+                                            let p = (o.0 * ux + o.1 * uy) / ul;
+                                            let new_group = t.p.map(|q| (p - q).abs() > 0.5 * ul).unwrap_or(true);
+                                            let xs = (m_page[0] * m_page[0] + m_page[1] * m_page[1]).sqrt();
+                                            if new_group {
+                                                if t.p.is_some() {
+                                                    opts.seen_groups[zi].push(close_group(t));
+                                                }
+                                                t.groups += 1;
+                                                t.start = o;
+                                            }
+                                            t.p = Some(p);
+                                            t.end = apply(&trm, w, 0.0);
+                                            let xl = (trm[0] * trm[0] + trm[1] * trm[1]).sqrt().max(1e-6);
+                                            t.xdir = (trm[0] / xl, trm[1] / xl);
+                                            t.xscale = xs;
+                                            if new_group && editing {
+                                                let g = t.groups - 1;
+                                                if let Some(plan) = opts.plan.as_mut() {
+                                                    let total = plan.groups.get(zi).map(|v| v.len()).unwrap_or(0);
+                                                    let go = plan.start_group(doc, &GroupCtx { zi, g, total, font_res: &name, font, fs: gs.fs, tc: gs.tc, tw: gs.tw, th: gs.th, rise: gs.rise, fill: &gs.fill, m: m_page });
+                                                    let shift = go.shift;
+                                                    match go.run {
+                                                        Run::None => {}
+                                                        Run::Inline(bytes) if bytes.is_empty() => {}
+                                                        Run::Inline(bytes) => {
+                                                            if shift != 0.0 {
+                                                                build.pieces.push(Object::Real(-shift / sx * 1000.0));
+                                                            }
+                                                            build.pieces.push(hex(&bytes));
+                                                            new_adv += shift + go.adv;
+                                                        }
+                                                        Run::Switched(ops) => {
+                                                            if shift != 0.0 {
+                                                                build.pieces.push(Object::Real(-shift / sx * 1000.0));
+                                                            }
+                                                            build.push_ops(ops);
+                                                            new_adv += shift + go.adv;
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            // O oco que deixa a letra quitada mantense, para que o resto non se mova.
+                                            build.pieces.push(Object::Real(-tx / sx * 1000.0));
+                                            new_adv += tx;
+                                        }
                                     }
-                                    if !keep.is_empty() {
-                                        pieces.push(hex(&keep));
-                                        keep.clear();
+                                    None => {
+                                        build.keep.extend_from_slice(ch);
+                                        new_adv += tx;
                                     }
-                                    // O oco que deixa a letra quitada mantense, para que o resto non se mova.
-                                    pieces.push(Object::Real(-tx / sx * 1000.0));
-                                    changed = true;
-                                } else {
-                                    keep.extend_from_slice(ch);
                                 }
                                 tm = mul(&[1.0, 0.0, 0.0, 1.0, tx, 0.0], &tm);
                             }
                         }
                         n @ (Object::Integer(_) | Object::Real(_)) => {
-                            if !keep.is_empty() {
-                                pieces.push(hex(&keep));
-                                keep.clear();
-                            }
+                            build.flush_keep();
                             let v = num(n);
-                            pieces.push(n.clone());
-                            tm = mul(&[1.0, 0.0, 0.0, 1.0, -v / 1000.0 * sx, 0.0], &tm);
+                            build.pieces.push(n.clone());
+                            let d = -v / 1000.0 * sx;
+                            old_adv += d;
+                            new_adv += d;
+                            tm = mul(&[1.0, 0.0, 0.0, 1.0, d, 0.0], &tm);
                         }
                         _ => return Err("texto ilexible".into()),
                     }
                 }
-                if !keep.is_empty() {
-                    pieces.push(hex(&keep));
-                }
                 if !changed {
                     out.push(op.clone());
                 } else {
+                    build.flush_keep();
+                    let need = old_adv - new_adv;
+                    if in_place && need.abs() > 1e-3 && sx.abs() > 1e-6 {
+                        build.pieces.push(Object::Real(-need / sx * 1000.0));
+                    }
                     if op.operator == "\"" {
                         out.push(Operation::new("Tw", vec![args[0].clone()]));
                         out.push(Operation::new("Tc", vec![args[1].clone()]));
@@ -617,7 +782,7 @@ pub(crate) fn clean_page(doc: &mut Document, page: ObjectId, rects: &[Rect], fil
                     if op.operator == "'" || op.operator == "\"" {
                         out.push(Operation::new("T*", vec![]));
                     }
-                    out.push(Operation::new("TJ", vec![Object::Array(pieces)]));
+                    out.extend(build.finish());
                 }
             }
             "Do" => {
@@ -643,6 +808,12 @@ pub(crate) fn clean_page(doc: &mut Document, page: ObjectId, rects: &[Rect], fil
                         let unit = aabb(&[apply(&gs.ctm, 0.0, 0.0), apply(&gs.ctm, 1.0, 0.0), apply(&gs.ctm, 0.0, 1.0), apply(&gs.ctm, 1.0, 1.0)]);
                         if let Some(zi) = hit_zone(unit, rects) {
                             opts.images.push(zi);
+                            // Ensaio, ou unha zona con texto que se cambia no sitio: a imaxe non se toca.
+                            let keep = opts.mode == Mode::Dry || opts.plan.as_ref().and_then(|p| p.zones.get(zi)).map(|z| z.is_some()).unwrap_or(false);
+                            if keep {
+                                out.push(op.clone());
+                                continue;
+                            }
                             let new_id = paint_image(doc, tid, &gs.ctm, rects, fills)?;
                             made += 1;
                             let new_name = format!("TrasnoR{made}").into_bytes();
@@ -687,11 +858,27 @@ pub(crate) fn clean_page(doc: &mut Document, page: ObjectId, rects: &[Rect], fil
             _ => out.push(op.clone()),
         }
     }
+    if in_place {
+        for (zi, t) in track.iter().enumerate() {
+            if t.p.is_some() {
+                opts.seen_groups[zi].push(close_group(t));
+            }
+        }
+        if opts.mode == Mode::Dry {
+            return Ok(Vec::new());
+        }
+    }
     // Pecha o que o contido deixase aberto e debuxa o negro sen que lle afecte nada do que había.
     for _ in 0..stack.len() {
         out.push(Operation::new("Q", vec![]));
     }
     out.push(Operation::new("Q", vec![]));
+    // As liñas que sobran do texto editado van aquí, xa fóra de calquera estado gráfico.
+    if let Some(plan) = opts.plan.as_mut() {
+        for ops in plan.pending.drain(..) {
+            out.extend(ops);
+        }
+    }
     out.push(Operation::new("q", vec![]));
     for (z, f) in rects.iter().zip(fills) {
         let Some(c) = f else { continue };
@@ -717,6 +904,15 @@ pub(crate) fn clean_page(doc: &mut Document, page: ObjectId, rects: &[Rect], fil
     }
 
     // Todo saíu ben: agora si se cambia a páxina.
+    if let Some(plan) = opts.plan.as_mut() {
+        if !plan.page_fonts.is_empty() {
+            let mut fd = res.get(b"Font").ok().and_then(|o| dict_at(doc, o)).unwrap_or_default();
+            for (n, id) in plan.page_fonts.drain(..) {
+                fd.set(n, Object::Reference(id));
+            }
+            res.set("Font", Object::Dictionary(fd));
+        }
+    }
     res.set("XObject", Object::Dictionary(xobj));
     let new_content = doc.add_object(Stream::new(Dictionary::new(), bytes));
     let d = doc.get_dictionary_mut(page).map_err(|_| "páxina ilexible")?;

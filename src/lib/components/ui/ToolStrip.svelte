@@ -32,6 +32,7 @@
     shape: "crop",
     marks: "stamp",
     complete: "form",
+    textedit: "text-edit",
     icons: "app-icons",
     optimize: "wrench",
     ocr: "scan-text",

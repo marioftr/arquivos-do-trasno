@@ -4,18 +4,25 @@ Proceso seguido para editar texto directamente no PDF (pestana **Editar texto**)
 
 ## Como funciona
 
-1. **Escoller.** Un clic nun texto escolle a súa liña; arrastrar marca unha zona (varias liñas, parte dunha liña ou, nunha dixitalización, un oco sen texto). O visor le o texto con pdf.js (`src/lib/pdfText.ts`) e `src/lib/pdfEdit.ts` adiviña letra, tamaño, cor e fondo.
-2. **Proba.** Mentres se edita, o motor fai un ensaio (`pdf_edit_probe`, só lectura) e devolve as letras que desaparecerían de verdade, se a páxina se pode limpar e se hai unha imaxe baixo a zona. O visor pinta esa pegada e a vista previa do texto novo.
-3. **Gardar.** `pdf_edit_text` (`crates/trasno-engine/src/pdf_edit.rs`), por páxina:
-   - quita do fluxo de contido as letras que caen na zona (`clean_page`, o mesmo camiño que «Tapar»), mantendo o espazado do resto da liña;
-   - pinta o fondo escollido (ou nada con «Transparente») e, se hai imaxe debaixo, pinta tamén sobre ela;
-   - escribe o texto novo cunha das 12 letras estándar do PDF (WinAnsi) ou cunha TrueType do sistema incrustada, co aliñado (esquerda, centro, dereita) e a rotación da páxina;
-   - se a páxina non se pode limpar, **cobre** a zona co fondo e o aviso di que o texto antigo segue no ficheiro; con fondo transparente non garda.
+O texto cámbiase **dentro do propio fluxo de contido da páxina** (os operadores `Tj`, `TJ`, `'` e `"` do bloque `BT`), coa letra, o tamaño e a cor do orixinal. Non se pinta un rectángulo nin se pon texto por riba, salvo onde non hai texto que cambiar (dixitalizacións) ou a páxina non se pode limpar (ver límites).
+
+1. **Escoller.** Un clic nun texto escolle a súa liña; arrastrar marca unha zona (varias liñas, parte dunha liña ou, nunha dixitalización, un oco sen texto). O visor le o texto con pdf.js (`src/lib/pdfText.ts`) e `src/lib/pdfEdit.ts` adiviña tamaño, cor e fondo.
+2. **Ensaio.** Cada vez que cambia algo (zona, texto, letra, tamaño, cor, aliñado) a app chama a `pdf_edit_probe` (só lectura, co mesmo texto novo) e o motor devolve: as letras que desaparecerían, a letra do texto antigo, o seu tamaño e cor, se o texto novo se escribirá coa letra do propio PDF (`kept_font`) e que letras non se poden escribir (`bad`). O panel di a letra que se usará e avisa se algo non vale.
+3. **Gardar.** `pdf_edit_text` (`crates/trasno-engine/src/pdf_edit.rs` e `pdf_inplace.rs`), por páxina:
+   1. **Pasada en seco** (`Mode::Dry` de `pdf_redact::clean_page`): percorre o contido sen escribir e atopa, por zona, os grupos de letras que caen dentro (as pezas `Tj`/`TJ` da mesma liña, co seu avance antigo).
+   2. **Plan** (`Plan` en `pdf_inplace.rs`): para cada grupo elixe a letra de saída e codifica o texto novo.
+      - A letra do PDF (ou a que escolla o usuario con «Outra») codifícase co seu `Encoding` (WinAnsi, MacRoman, Standard e `Differences`) e o seu `ToUnicode`. Nas letras incrustadas en subconxunto só valen os glifos que están no `ToUnicode` ou que a páxina xa usa (os espazos valen sempre); as Type0 Identity-H necesitan `ToUnicode`; hai que ter ancho > 0.
+      - Se a letra do PDF non pode escribir todo o texto, esa zona vai cunha das 12 letras estándar (WinAnsi) ou cunha TrueType do sistema incrustada, cambiando de `Tf` só nesa parte.
+      - O aliñado (esquerda, centro, dereita) mide o avance antigo e o novo; as liñas que sobran van a bloques `q BT … ET Q` ao final da páxina.
+   3. **Pasada real** (`Mode::Edit`): reescribe as pezas mantendo o mesmo bloque `BT`. Ao final de cada operador de texto compénsase o cursor (número do `TJ` = `-(avance antigo − novo)/tamaño·1000`) para que o que vén despois **non se mova**; o resto do operador (`cola`) segue á edición.
+   4. Só as zonas sen texto (dixitalizacións) usan o camiño de capa: fondo escollido, imaxe repintada e texto novo por riba, co aliñado e a rotación da páxina.
+   5. Se a páxina non se pode limpar (Form XObjects con texto, Type3, letras sen anchos), **cobre** a zona co fondo e o aviso di que o texto antigo segue no ficheiro; con fondo transparente non garda.
 4. A copia vai a un ficheiro novo (`-editado`); o orixinal non se toca.
 
 ## Límites coñecidos
 
-- Só se escribe con letras da páxina de códigos 1252 (latino occidental, € e comiñas tipográficas). Cirílico, grego, árabe ou CJK dan aviso e non deixan gardar.
+- Se a letra do PDF non ten as letras novas e o novo texto leva letras fóra da páxina de códigos 1252 (cirílico, grego, árabe, CJK), non se pode escribir: o panel di cales e non deixa gardar.
+- O texto dentro de Form XObjects ou en letras Type3 non se cambia no sitio: cóbrese e avísase.
 - O texto vertical ou xirado dentro da páxina non se pode escoller coa liña; hai que arrastrar unha zona.
 - Nas dixitalizacións non hai texto: a zona márcase á man e o fondo escóllese.
 - Imaxes CCITT ou JBIG2 baixo a zona non se poden repintar: dá erro en vez de gardar mal.
@@ -25,8 +32,8 @@ Proceso seguido para editar texto directamente no PDF (pestana **Editar texto**)
 
 Cada cambio nesta función repite as tres capas:
 
-1. **Motor** (`cargo test -p trasno-engine --test it -- pdf_edit`): palabra cambiada sen mover o resto, bytes en WinAnsi (ñ, á, ç, €, comiñas, parénteses e barra), letras non permitidas, Helvetica sen anchos, cobertura de reserva, fondo transparente, varias liñas e letras, páxinas xiradas 0/90/180/270, imaxe baixo a zona, aliñados con anchos exactos, letra do sistema e ensaio. `pdf_edit_real` repite as liñas de PDF reais (Word, Edge/Skia, pdf-lib).
-2. **App real** (`node scripts/e2e/run.mjs pdf-editar`): fai clic e arrastra de verdade no visor, edita, garda e le o resultado con pdf.js (texto antigo fóra, novo dentro, resto igual, orixinal byte a byte). Cobre Word, Edge, pdf-lib en varias páxinas (A4, A5 e xirada), aliñado á dereita, fondo transparente, páxina que só se pode tapar e dixitalización medida en píxeles.
+1. **Motor** (`cargo test -p trasno-engine`): `pdf_inplace` (codec, subconxuntos, `ToUnicode`) e `tests/it/pdf_edit.rs`: cambio na mesma letra, o resto da liña e as seguintes non se moven, borrar, bytes WinAnsi, letra de reserva, letras imposibles, Helvetica sen anchos, cobertura, varias liñas, cor e tamaño, aliñados con anchos exactos, páxinas xiradas 0/90/180/270, imaxe, texto OCR invisible, letra do sistema, letra propia, Type0 en subconxunto e ensaio. `pdf_edit_real` repite as liñas de PDF reais (Word, Edge/Skia, pdf-lib).
+2. **App real** (`node scripts/e2e/run.mjs pdf-editar`): fai clic e arrastra de verdade no visor, edita, garda e le o resultado con pdf.js (texto antigo fóra, novo dentro, **a letra incrustada orixinal segue**, resto igual, orixinal byte a byte). Cobre Word, Edge, pdf-lib en varias páxinas (A4, A5 e xirada), aliñado á dereita, páxina que só se pode tapar e dixitalización medida en píxeles.
 3. **Regresión de Tapar** (`pdf-ferramentas`): `clean_page` é compartido.
 
 ## Contextos de proba

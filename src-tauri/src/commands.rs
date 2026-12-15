@@ -1570,13 +1570,13 @@ pub async fn pdf_redact(request: tauri::ipc::Request<'_>) -> Result<trasno_engin
     .await
 }
 
-/// Que quitaría de verdade cada zona antes de editar o texto (e se a páxina o permite). Non cambia nada.
+/// Que faría cada edición (que letras quitaría, con que letra escribiría e se a páxina o permite). Non cambia nada.
 #[tauri::command]
-pub async fn pdf_edit_probe(input: String, zones: Vec<trasno_engine::pdf_redact::Zone>) -> Result<Vec<trasno_engine::pdf_edit::Probe>, String> {
-    blocking(move || trasno_engine::pdf_edit::probe(&PathBuf::from(input), &zones).map_err(to_err)).await
+pub async fn pdf_edit_probe(input: String, edits: Vec<trasno_engine::pdf_edit::TextEdit>) -> Result<Vec<trasno_engine::pdf_edit::Probe>, String> {
+    blocking(move || trasno_engine::pdf_edit::probe(&PathBuf::from(input), &edits).map_err(to_err)).await
 }
 
-/// Cambia texto dun PDF: quita o antigo da zona e escribe o novo no seu sitio.
+/// Cambia texto dun PDF dentro do propio fluxo da páxina, coa letra orixinal.
 #[tauri::command]
 pub async fn pdf_edit_text(input: String, output: String, overwrite: bool, edits: Vec<trasno_engine::pdf_edit::TextEdit>) -> Result<trasno_engine::pdf_edit::EditReport, String> {
     blocking(move || {

@@ -55,7 +55,7 @@ Converter, Editar (cortar, velocidade, esvaecer, volume), Son (axustes e silenci
 | Páxinas | Ordenar, Extraer e Dividir. |
 | Xirar e recortar | Xirar páxinas e Recortar márxenes. |
 | Completar | Formulario (encher e aplanar), Índice (marcadores) e Anexos. |
-| Editar texto | Premer un texto do PDF (ou arrastrar unha zona) e escribir o novo: o antigo quítase do ficheiro de verdade e o novo escríbese no seu sitio, coa mesma letra, tamaño, cor e aliñado (ou outros). Funciona tamén en páxinas xiradas e en dixitalizacións (zona á man e fondo). Só se escribe con letras do alfabeto latino occidental. Proceso en `docs/edicion-pdf.md`. |
+| Editar texto | Premer un texto do PDF (ou arrastrar unha zona) e escribir o novo: cámbiase dentro da páxina, no propio fluxo de contido, coa letra, o tamaño e a cor do orixinal (ou outros), sen tapar nada nin poñer texto por riba. O panel di que letra se usa e avisa das letras que non se poden escribir. Funciona tamén en páxinas xiradas; nas dixitalizacións (sen texto) a zona márcase á man e vai por riba cun fondo. Proceso en `docs/edicion-pdf.md`. |
 | Marcas | Marca de auga, Números de páxina, Texto e Firma / imaxe. |
 | Comprimir e reparar | Comprimir (nivel e tamaño das imaxes) e Reparar. |
 | Seguridade | Protexer, Desbloquear, Limpar (metadatos, scripts, anexos, ligazóns, comentarios) e Tapar (zonas ou datos buscados: correos, teléfonos, IBAN e DNI; elimínase o contido de verdade). |

@@ -173,19 +173,3 @@ export async function sampleColors(page: pdfjs.PDFPageProxy, zone: { x: number; 
     canvas.width = canvas.height = 0;
   }
 }
-
-// ------------------------------------------------------------------ letras que o PDF pode escribir
-
-const CP1252_HIGH = [0x20ac, 0, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017d, 0, 0, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0, 0x017e, 0x0178];
-
-/** As letras do texto que o PDF non pode escribir cunha letra normal (Latin-1 e a puntuación de Windows-1252), sen repetir. */
-export function unsupportedChars(text: string): string[] {
-  const bad = new Set<string>();
-  for (const ch of text) {
-    const u = ch.codePointAt(0)!;
-    if (ch === "\n" || ch === "\r" || ch === "\t") continue;
-    if ((u >= 0x20 && u <= 0x7e) || (u >= 0xa0 && u <= 0xff) || (u !== 0 && CP1252_HIGH.includes(u))) continue;
-    bad.add(ch);
-  }
-  return [...bad];
-}

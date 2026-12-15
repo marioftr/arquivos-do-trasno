@@ -20,6 +20,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.4.1",
+    date: "2026-12-15",
+    title: {
+      gl: "Editar texto de PDF de verdade",
+      es: "Editar texto de PDF de verdad",
+      en: "Real PDF text editing",
+    },
+    changes: [
+      { kind: "better", gl: "O texto do PDF cámbiase por dentro, coa súa letra, tamaño e cor.", es: "El texto del PDF se cambia por dentro, con su letra, tamaño y color.", en: "PDF text is changed inside the page, keeping its font, size and colour." },
+      { kind: "better", gl: "Icona nova para Editar texto.", es: "Icono nuevo para Editar texto.", en: "New icon for Edit text." },
+    ],
+  },
+  {
     version: "0.4.0",
     date: "2026-12-15",
     title: {
