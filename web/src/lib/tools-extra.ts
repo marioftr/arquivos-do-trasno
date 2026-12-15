@@ -2,7 +2,7 @@
 import { tr } from "@app/lib/i18n";
 import { EXT, encoders, sameMime, type Mime } from "./image";
 import { formatBytes, stemOf, uniqueName, UserError, type Output } from "./files";
-import { IMG, MEDIA, MIME_OF, outName, sizeNote, type Choice, type Tool, type Values } from "./tools";
+import { IMG, MEDIA, MIME_OF, outName, QUALITY, qualityOf, sizeNote, type Choice, type Tool, type Values } from "./tools";
 
 const formats = (): Choice[] => [
   { value: "image/jpeg", label: "JPG" },
@@ -16,7 +16,93 @@ const PDF = "application/pdf,.pdf";
 const txt = (text: string) => new Blob([text], { type: "text/plain;charset=utf-8" });
 
 export const buildExtraTools = (): Tool[] => [
+  // ---- Documentos
+  {
+    id: "doc-texto",
+    group: "docs",
+    icon: "text-doc",
+    title: tr("Documento a texto"),
+    desc: tr("De Word, PowerPoint, Excel ou OpenDocument a TXT, Markdown, EPUB ou CSV."),
+    info: tr("Le o texto de DOCX, ODT, PPTX, ODP, XLSX e ODS sen Office: títulos, énfase, listas, táboas, diapositivas con notas e follas de cálculo. Non leva a maquetación nin as imaxes. Os documentos con contrasinal e os formatos antigos (DOC, XLS, PPT) non se len."),
+    accept: ".docx,.docm,.odt,.pptx,.pptm,.ppsx,.odp,.xlsx,.xlsm,.ods",
+    multiple: true,
+    options: [
+      {
+        id: "format",
+        type: "seg",
+        label: tr("Formato"),
+        info: tr("EPUB vale para documentos e presentacións; CSV, para follas de cálculo (a primeira folla con datos)."),
+        choices: () => [{ value: "txt", label: "TXT" }, { value: "md", label: "Markdown" }, { value: "epub", label: "EPUB" }, { value: "csv", label: "CSV" }],
+      },
+    ],
+    defaults: { format: "txt" },
+    action: (n) => (n === 1 ? tr("Sacar o texto de 1 documento") : tr("Sacar o texto de {n} documentos", { n })),
+    each: async (file, v, taken) => {
+      const o = await import("./office-text");
+      const sheet = o.isSheet(file);
+      const stem = stemOf(file.name);
+      const done = (ext: string, blob: Blob, note = "") => ({ name: uniqueName(`${stem}.${ext}`, taken), blob, note: note || formatBytes(blob.size) });
+      if (sheet) {
+        if (v.format === "epub") throw new UserError(tr("Só os documentos e as presentacións van a EPUB."));
+        const sheets = await o.readSheets(file);
+        if (v.format === "csv") return done("csv", new Blob([o.toCsv(sheets)], { type: "text/csv;charset=utf-8" }));
+        if (v.format === "md") return done("md", txt(o.sheetsToMarkdown(sheets)));
+        return done("txt", txt(o.sheetsToText(sheets)));
+      }
+      if (v.format === "csv") throw new UserError(tr("Só as follas de cálculo van a CSV."));
+      const d = await o.readDoc(file);
+      if (v.format === "epub") return done("epub", o.toEpub(d), `${d.chapters.length} ${d.chapters.length === 1 ? tr("capítulo") : tr("capítulos")}`);
+      if (v.format === "md") return done("md", txt(o.toMarkdown(d)));
+      return done("txt", txt(o.toText(d)));
+    },
+  },
   // ---- Imaxe
+  {
+    id: "svg",
+    group: "imaxe",
+    icon: "convert",
+    title: tr("SVG a imaxe"),
+    desc: tr("A PNG, WebP ou JPG, ao ancho que queiras."),
+    info: tr("O SVG é vectorial: pódese sacar a calquera tamaño sen perder nitidez. O JPG non admite transparencia, así que leva un fondo á túa escolla."),
+    accept: ".svg,image/svg+xml",
+    multiple: true,
+    options: [
+      { id: "format", type: "seg", label: tr("Formato"), choices: () => [{ value: "image/png", label: "PNG" }, ...(encoders.webp ? [{ value: "image/webp", label: "WebP" }] : []), { value: "image/jpeg", label: "JPG" }] },
+      { id: "width", type: "text", label: tr("Ancho en píxeles (baleiro = o do SVG)"), placeholder: tr("ex: 1024") },
+      {
+        id: "bg",
+        type: "seg",
+        label: tr("Fondo"),
+        choices: (): Choice[] => [{ value: "transparent", label: tr("Transparente") }, { value: "white", label: tr("Branco") }, { value: "black", label: tr("Negro") }, { value: "gray", label: tr("Gris") }, { value: "color", label: tr("Personalizado") }],
+      },
+      { id: "color", type: "text", label: tr("Cor do fondo"), placeholder: "#ff8800", when: (v) => v.bg === "color" },
+      { id: "quality", type: "seg", label: tr("Calidade"), choices: QUALITY, when: (v) => v.format !== "image/png" },
+    ],
+    defaults: { format: "image/png", width: "", bg: "transparent", color: "#ffffff", quality: "85" },
+    action: (n) => (n === 1 ? tr("Converter 1 SVG") : tr("Converter {n} {n:SVG|SVG}", { n })),
+    each: async (file, v, taken) => {
+      const { rasterizeSvg, svgSize, SVG_MAX_SIDE } = await import("@app/lib/svg");
+      const text = await file.text();
+      let natural: { w: number; h: number };
+      try {
+        natural = svgSize(text);
+      } catch {
+        throw new UserError(tr("O ficheiro non é un SVG válido."));
+      }
+      const wanted = v.width.trim() ? num(v.width) : natural.w;
+      if (!Number.isFinite(wanted) || wanted < 1 || wanted > SVG_MAX_SIDE) throw new UserError(tr("O ancho ten que ser un número entre 1 e {max}.", { max: SVG_MAX_SIDE }));
+      const mime = v.format as Mime;
+      let bg: string | null = null;
+      if (v.bg === "color") {
+        const hex = v.color.trim().replace(/^#/, "");
+        if (!/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) throw new UserError(tr("A cor do fondo ten que ser un hexadecimal, como #ff8800."));
+        bg = `#${hex}`;
+      } else if (v.bg !== "transparent") bg = ({ white: "#ffffff", black: "#000000", gray: "#808080" } as Record<string, string>)[v.bg] ?? null;
+      if (!bg && mime === "image/jpeg") bg = "#ffffff";
+      const r = await rasterizeSvg(text, wanted, mime, bg, qualityOf(v), 16_000_000);
+      return { name: outName(file, mime, taken), blob: r.blob, note: `${r.width} × ${r.height} · ${formatBytes(r.blob.size)}${r.capped ? ` · ${tr("Reducida ao máximo que admite o navegador.")}` : ""}` };
+    },
+  },
   {
     id: "recortar",
     group: "imaxe",

@@ -149,11 +149,26 @@ pub fn info(path: &Path) -> Result<ComicInfo> {
 
 /// Garda todas as páxinas no cartafol `dir` co seu nome (sen pisar nada: se existe, engade un número).
 pub fn extract(input: &Path, dir: &Path) -> Result<Vec<PathBuf>> {
+    let all: Vec<usize> = (0..pages(input)?.len()).collect();
+    extract_some(input, dir, &all)
+}
+
+/// Garda só as páxinas pedidas (a partir do 0, sen repetir), co número que teñen no cómic.
+pub fn extract_some(input: &Path, dir: &Path, which: &[usize]) -> Result<Vec<PathBuf>> {
     let names = pages(input)?;
     let mut z = open(input)?;
+    let mut seen = std::collections::HashSet::new();
+    let which: Vec<usize> = which.iter().copied().filter(|i| seen.insert(*i)).collect();
+    if which.is_empty() {
+        return bad("Non hai ningunha páxina que sacar.");
+    }
+    if which.iter().any(|i| *i >= names.len()) {
+        return bad("Esa páxina non existe.");
+    }
     std::fs::create_dir_all(dir)?;
     let mut out = Vec::new();
-    for (i, name) in names.iter().enumerate() {
+    for i in which {
+        let name = &names[i];
         let bytes = read_named(&mut z, name)?;
         let ext = name.rsplit('.').next().unwrap_or("jpg").to_lowercase();
         let target = unique_in(dir, &format!("{:04}.{ext}", i + 1));
@@ -161,6 +176,20 @@ pub fn extract(input: &Path, dir: &Path) -> Result<Vec<PathBuf>> {
         out.push(target);
     }
     Ok(out)
+}
+
+/// Miniatura dunha imaxe (JPG, ou PNG se ten transparencia). Se non se pode ler, `None`.
+pub fn thumbnail(bytes: &[u8], max: u32) -> Option<(&'static str, Vec<u8>)> {
+    let img = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?.decode().ok()?;
+    let small = img.thumbnail(max, max);
+    let mut out = Vec::new();
+    if small.color().has_alpha() {
+        small.write_to(&mut Cursor::new(&mut out), image::ImageFormat::Png).ok()?;
+        Some(("png", out))
+    } else {
+        image::DynamicImage::ImageRgb8(small.to_rgb8()).write_to(&mut Cursor::new(&mut out), image::ImageFormat::Jpeg).ok()?;
+        Some(("jpg", out))
+    }
 }
 
 /// CBZ → PDF: unha páxina por imaxe, co tamaño da imaxe.
@@ -317,5 +346,25 @@ mod tests {
         assert_eq!(d.width().max(d.height()), 60);
         let imgs = extract(&p, &dir.path().join("imx")).unwrap();
         assert_eq!(imgs.len(), 3);
+    }
+
+    #[test]
+    fn saca_so_as_paxinas_elixidas_e_fai_miniaturas() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("c.cbz");
+        make_cbz(&p, 3);
+        let out = dir.path().join("sel");
+        let got = extract_some(&p, &out, &[2, 0, 2]).unwrap();
+        assert_eq!(got.len(), 2, "sen repetir");
+        let names: Vec<String> = got.iter().map(|g| g.file_name().unwrap().to_string_lossy().to_string()).collect();
+        assert_eq!(names, vec!["0003.jpg", "0001.jpg"], "co número da páxina no cómic");
+        assert!(extract_some(&p, &out, &[3]).is_err(), "páxina inexistente");
+        assert!(extract_some(&p, &out, &[]).is_err());
+        let (_, bytes) = page_bytes(&p, 0).unwrap();
+        let (ext, small) = thumbnail(&bytes, 40).unwrap();
+        assert_eq!(ext, "jpg");
+        let d = image::load_from_memory(&small).unwrap();
+        assert_eq!(d.width().max(d.height()), 40);
+        assert!(thumbnail(b"non e unha imaxe", 40).is_none());
     }
 }

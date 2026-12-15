@@ -1,6 +1,6 @@
 # Texto da interface
 
-Regras que cumpre todo texto visible. `npm run check:copy` comproba as que se poden comprobar; `npm run list:info` lista todas as «i» para revisalas xuntas.
+Regras que cumpre todo texto visible (a lista curta para pasar antes de dar algo por feito está en [pautas.md](pautas.md)). `npm run check:copy` comproba as que se poden comprobar; `npm run list:info` lista todas as «i» para revisalas xuntas.
 
 | Regra | Exemplo |
 |---|---|

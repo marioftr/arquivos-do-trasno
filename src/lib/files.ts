@@ -28,6 +28,8 @@ export interface FileEntry {
   width?: number;
   height?: number;
   duration?: number;
+  /** Capítulos que ten (audiolibros). */
+  chapters?: number;
 }
 
 export const files = writable<FileEntry[]>([]);
@@ -85,6 +87,7 @@ function loadMeta(entry: FileEntry) {
         const duration = Number(info.format?.duration);
         patch(path, {
           duration: isFinite(duration) ? duration : undefined,
+          chapters: info.chapters?.length || undefined,
           width: v?.width,
           height: v?.height,
         });
@@ -300,6 +303,12 @@ export interface PdfOverlay {
     onRemove: (id: number) => void;
     /** Unha zona moveuse ou cambiou de tamaño. */
     onChange: (id: number, r: { x: number; y: number; w: number; h: number }) => void;
+    /** Zona escollida (editar texto). */
+    selected?: number | null;
+    /** Un clic (sen arrastrar) sobre a páxina, en % da páxina. */
+    onPick?: (page: number, x: number, y: number) => void;
+    /** Un clic sobre unha zona sen moverla. */
+    onSelect?: (id: number) => void;
   };
   /** Textos colocados sobre as páxinas: seleccionables, arrastrables e redimensionables directamente no visor. */
   items?: {
@@ -323,6 +332,25 @@ export interface RedactBox {
   y: number;
   w: number;
   h: number;
+  /** Se é unha edición de texto: como queda (o visor debuxa o texto novo e o que desaparece). */
+  edit?: EditPreview;
+}
+/** O que o visor debuxa dunha edición de texto, en % da páxina (x, y desde arriba á esquerda) e puntos. */
+export interface EditPreview {
+  /** Letras que desaparecen de verdade do ficheiro: x, y, ancho, alto. */
+  removed: [number, number, number, number][];
+  /** Cor do fondo (CSS) ou null se non se pinta fondo. */
+  bg: string | null;
+  color: string;
+  lines: string[];
+  /** Declaracións CSS da letra (`fontCss`). */
+  font: string;
+  size: number;
+  leading: number;
+  /** Onde empeza a primeira liña (en % da páxina) e a súa liña base. */
+  x: number;
+  baseline: number;
+  anchor: "start" | "middle" | "end";
 }
 /** Un texto sobre unha páxina. A posición é a esquina de arriba á esquerda, en % da páxina desde abaixo á esquerda. */
 export interface PdfTextBox {

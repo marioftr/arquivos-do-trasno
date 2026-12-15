@@ -11,7 +11,7 @@
   import { createForm, useForm } from "../../forms";
   import { createJob } from "../../job";
   import { workersFor } from "../../settings";
-  import { targetsForCategory, OFFICE_EXTS, PDF_TO_DOC, withExtension, fileNameOf, formatBytes, AUDIO_TARGETS, CLIP_TARGETS, TRASNO, fallo, listo, firstFrameNotice } from "../../formats";
+  import { targetsForCategory, OFFICE_EXTS, officeTextTargets, PDF_TO_DOC, withExtension, fileNameOf, formatBytes, AUDIO_TARGETS, CLIP_TARGETS, TRASNO, fallo, listo, firstFrameNotice } from "../../formats";
   import LockNote from "../ui/LockNote.svelte";
   import { samePath, askPath, askDir } from "./shared";
   import Icon from "../Icon.svelte";
@@ -119,6 +119,10 @@
 
   async function convertOne(f: FileEntry, out: string, overwrite: boolean) {
     const v = $form;
+    if (f.category === "documento" && officeTextTargets(f.ext).includes(v.targetExt)) {
+      const done = await engine.convertOfficeText(f.path, out, overwrite);
+      return { output_path: done, bytes_written: await engine.fileSize(done) };
+    }
     if (f.category === "documento" && viaOffice(f.ext, v.targetExt)) {
       const done = await engine.convertOffice(f.path, out, overwrite);
       return { output_path: done, bytes_written: await engine.fileSize(done) };

@@ -54,6 +54,16 @@ export function firstFrameNotice(from: string, to: string): string {
 
 /** Documentos de Office que o trasno convirte con Microsoft Office ou LibreOffice (ver `office.rs` no motor). */
 export const OFFICE_EXTS = ["docx", "doc", "docm", "odt", "rtf", "xlsx", "xls", "xlsm", "ods", "pptx", "ppt", "pptm", "ppsx", "pps", "odp"];
+/** Documentos e presentacións de Office dos que o trasno le o texto sen Office (ver `office_text.rs` no motor). */
+export const OFFICE_DOC_TEXT_EXTS = ["docx", "docm", "odt", "pptx", "pptm", "ppsx", "odp"];
+/** Follas de cálculo das que le as celas sen Office. */
+export const OFFICE_SHEET_TEXT_EXTS = ["xlsx", "xlsm", "ods"];
+export const OFFICE_TEXT_EXTS = [...OFFICE_DOC_TEXT_EXTS, ...OFFICE_SHEET_TEXT_EXTS];
+/** Saídas de texto dun documento de Office: as que o trasno fai el mesmo, sen Office. */
+export function officeTextTargets(ext: string): string[] {
+  if (OFFICE_SHEET_TEXT_EXTS.includes(ext)) return ["csv", "md", "txt"];
+  return OFFICE_DOC_TEXT_EXTS.includes(ext) ? ["txt", "md", "epub"] : [];
+}
 /** Saídas de documento que un PDF só dá con Word. */
 export const PDF_TO_DOC = ["docx", "doc", "odt", "rtf"];
 
@@ -127,6 +137,7 @@ export function targetsForCategory(category: Category, sourceExt?: string): stri
     case "documento":
       // Un PDF dá o seu texto (e as súas páxinas como imaxes, na pestana Imaxes); un .txt maquétase nun PDF sinxelo.
       if (sourceExt === "pdf") return ["txt"];
+      if (officeTextTargets(sourceExt ?? "").length) return officeTextTargets(sourceExt ?? "");
       if (sourceExt === "epub") return ["txt", "md", "pdf"];
       if (sourceExt === "fb2") return ["txt", "md", "pdf", "epub"];
       if (sourceExt === "cbz") return ["pdf"];

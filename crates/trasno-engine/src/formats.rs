@@ -28,7 +28,7 @@ pub const IMAGE_ENCODE: &[&str] = &[
 ];
 
 pub const AUDIO_EXTS: &[&str] = &[
-    "mp3", "wav", "flac", "ogg", "opus", "m4a", "aac", "wma", "aiff",
+    "mp3", "wav", "flac", "ogg", "opus", "m4a", "m4b", "aac", "wma", "aiff",
 ];
 
 pub const VIDEO_EXTS: &[&str] = &[

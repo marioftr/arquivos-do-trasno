@@ -316,6 +316,7 @@ export const editAudioPreview = (input: string, start: number, end: number | nul
 
 export interface MediaInfo {
   format?: { duration?: string; bit_rate?: string; format_long_name?: string };
+  chapters?: unknown[];
   streams?: {
     codec_type: string;
     codec_name?: string;
@@ -365,6 +366,19 @@ export const officeStatus = (): Promise<OfficeStatus> => call("office_status");
 /** Formatos de saída para un documento de Office (ou PDF), segundo o que haxa instalado. */
 export const officeTargets = (ext: string): Promise<string[]> => call("office_targets", { ext });
 export const convertOffice = (input: string, output: string, overwrite: boolean): Promise<string> => call("convert_office", { input, output, overwrite });
+export interface AudioChapter {
+  index: number;
+  /** Baleiro se o capítulo non ten nome. */
+  title: string;
+  start: number;
+  end: number;
+}
+export const audioChapters = (path: string): Promise<AudioChapter[]> => call("audio_chapters", { path });
+/** Saca os capítulos elixidos (posicións) a ficheiros dentro de `dir`; `format`: «same» (copia) ou «mp3». */
+export const audioSplitChapters = (input: string, dir: string, picks: number[], format: string): Promise<string[]> => call("audio_split_chapters", { input, dir, picks, format });
+export const joinAudiobook = (inputs: string[], output: string, overwrite: boolean, title: string, author: string, kbps: number): Promise<string> => call("join_audiobook", { inputs, output, overwrite, title, author, kbps });
+/** Só o texto do documento (sen Office): TXT, Markdown, EPUB e, nas follas de cálculo, CSV. */
+export const convertOfficeText = (input: string, output: string, overwrite: boolean): Promise<string> => call("convert_office_text", { input, output, overwrite });
 
 /** Garda unha imaxe (en PNG) no formato da extensión de `path`, sexa cal sexa. */
 export const saveImageBytes = (path: string, png: Uint8Array): Promise<string> => call("save_image_bytes", png, { headers: { "x-path": encodeURIComponent(path) } });
@@ -690,6 +704,12 @@ export const bookCover = (path: string): Promise<string | null> => call("book_co
 export const bookOutline = (path: string): Promise<BookOutline> => call("book_outline", { path });
 export const bookChapter = (path: string, index: number): Promise<BookChapter> => call("book_chapter", { path, index });
 export const bookExtractImages = (input: string, dir: string, onlyCover: boolean): Promise<string[]> => call("book_extract_images", { input, dir, onlyCover });
+export interface BookImage { name: string; media: string; bytes: number; cover: boolean }
+export const bookImages = (path: string): Promise<BookImage[]> => call("book_images", { path });
+export const bookImageThumb = (path: string, name: string): Promise<string> => call("book_image_thumb", { path, name });
+export const bookExtractSelected = (input: string, dir: string, names: string[]): Promise<string[]> => call("book_extract_selected", { input, dir, names });
+export const comicThumb = (path: string, index: number): Promise<string> => call("comic_thumb", { path, index });
+export const comicExtractSelected = (input: string, dir: string, pages: number[]): Promise<string[]> => call("comic_extract_selected", { input, dir, pages });
 export const comicPages = (path: string): Promise<string[]> => call("comic_pages", { path });
 export const comicPage = (path: string, index: number): Promise<string> => call("comic_page", { path, index });
 export const comicExtract = (input: string, dir: string): Promise<string[]> => call("comic_extract", { input, dir });
@@ -713,6 +733,30 @@ export function pdfRedact(input: string, output: string, zones: RedactZone[], pa
   const meta = { input, output, overwrite, zones, pages: pages.map((p) => [p.page, p.jpeg.length]) };
   return call("pdf_redact", body, { headers: { "x-meta": encodeURIComponent(JSON.stringify(meta)) } });
 }
+/** Unha edición de texto de PDF (ver `docs/edicion-pdf.md`): a zona (en % da páxina vista) e o texto novo. */
+export interface PdfTextEdit {
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text: string;
+  /** Onde empeza a primeira liña (X en % da páxina, desde a esquerda) e a súa liña base (en %, desde arriba). */
+  textX: number;
+  baseline: number;
+  size: number;
+  leading: number;
+  color: string;
+  /** Cor do fondo da zona (#rrggbb) ou null para non pintar fondo. */
+  bg: string | null;
+  font: string | null;
+  align: "left" | "center" | "right";
+}
+export interface EditProbe { cleanable: boolean; why: string; removed: [number, number, number, number][]; image: boolean }
+export interface EditReport { output_path: string; edits: number; removed: number; covered: number }
+/** Que quitaría de verdade cada zona antes de gardar (e se a páxina o permite). */
+export const pdfEditProbe = (input: string, zones: RedactZone[]): Promise<EditProbe[]> => call("pdf_edit_probe", { input, zones });
+export const pdfEditText = (input: string, output: string, edits: PdfTextEdit[], overwrite = false): Promise<EditReport> => call("pdf_edit_text", { input, output, overwrite, edits });
 export interface IconOptions { windows: boolean; mac: boolean; web: boolean; png: boolean; fit: boolean }
 export interface IconReport { folder: string; files: string[]; bytes_written: number; source_side: number }
 export const makeIconPack = (input: string, dir: string, stem: string, options: IconOptions): Promise<IconReport> => call("make_icon_pack", { input, dir, stem, options });

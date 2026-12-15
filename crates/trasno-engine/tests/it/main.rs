@@ -4,6 +4,7 @@
 //! Un módulo por ficheiro: `cargo test -p trasno-engine --test it -- matriz::` corre só o de `matriz`.
 
 mod audio_quality;
+mod audiolibros;
 mod battery;
 mod battery2;
 mod codificadores;
@@ -15,6 +16,9 @@ mod matriz;
 mod metadata;
 mod music_tags;
 mod office;
+mod office_real;
+mod pdf_edit;
+mod pdf_edit_real;
 mod pdf_more;
 mod pdf_ocr;
 mod resize;

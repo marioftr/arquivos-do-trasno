@@ -60,7 +60,7 @@
       <p class="muted" role="status">{$updState === "checking" ? $t("Buscando…") : $updState === "none" ? $t("Tes a última versión.") : $updState === "error" ? (noRelease ? $t("Aínda non hai ningunha versión publicada en GitHub.") : $t("Non se puido comprobar as actualizacións. Revisa a conexión a internet e proba de novo.")) : !$autoCheck ? $t("Co axuste apagado non se buscan versións novas. Podes baixalas desde GitHub.") : ""}</p>
       <div class="act"><button class="btn" on:click={() => updateNow()} disabled={$updState === "checking"}><Icon name="reset" size={14} /> {$updState === "checking" ? $t("Buscando…") : $t("Buscar actualizacións")}</button></div>
     {/if}
-    <p class="muted note">{$t("As versións publícanse en GitHub. Só descargo ficheiros asinados coa clave do seu autor.")}</p>
+    <p class="muted note">{$t("As versións publícanse en GitHub e só se instalan ficheiros asinados coa clave do seu autor.")}</p>
   </section>
 {/if}
 

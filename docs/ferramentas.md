@@ -42,7 +42,10 @@ Varios vídeos xuntos: Converter, Unir e Pistas.
 
 ## Audio
 
-Converter, Editar (cortar, velocidade, esvaecer, volume), Son (axustes e silencios), **Transcribir ⬇**, Etiquetas (música: título, artista, álbum, portada…), Pistas (MKA, MKV) e Información. Varios audios xuntos: Converter, Unir e Pistas.
+Converter, Editar (cortar, velocidade, esvaecer, volume), Son (axustes e silencios), **Transcribir ⬇**, Pistas (MKA, MKV), **Capítulos** (só nos ficheiros que os teñen: audiolibros M4B, M4A, MP3…), Etiquetas (música: título, artista, álbum, portada…) e Información. Varios audios xuntos: Converter, Unir e Pistas.
+
+- **Capítulos**: lista cada capítulo co seu nome e duración; sácanse os marcados a ficheiros aparte (`NN - Título`) no cartafol «<nome>-capitulos», copiando o son (sen perdas, case ao instante; un M4B sae como M4A) ou en MP3. Non pisa nada.
+- **Audiolibro con varios audios** (Unir → «Facer un audiolibro»): xunta os audios, na orde da lista, nun M4B con **un capítulo por ficheiro** (co seu título ou, se non o ten, o nome do ficheiro), título e autoría opcionais e calidade AAC (48, 64 ou 128 kb/s). Recodifica a AAC; conserva a portada do primeiro, se a ten.
 
 ## PDF
 
@@ -52,6 +55,7 @@ Converter, Editar (cortar, velocidade, esvaecer, volume), Son (axustes e silenci
 | Páxinas | Ordenar, Extraer e Dividir. |
 | Xirar e recortar | Xirar páxinas e Recortar márxenes. |
 | Completar | Formulario (encher e aplanar), Índice (marcadores) e Anexos. |
+| Editar texto | Premer un texto do PDF (ou arrastrar unha zona) e escribir o novo: o antigo quítase do ficheiro de verdade e o novo escríbese no seu sitio, coa mesma letra, tamaño, cor e aliñado (ou outros). Funciona tamén en páxinas xiradas e en dixitalizacións (zona á man e fondo). Só se escribe con letras do alfabeto latino occidental. Proceso en `docs/edicion-pdf.md`. |
 | Marcas | Marca de auga, Números de páxina, Texto e Firma / imaxe. |
 | Comprimir e reparar | Comprimir (nivel e tamaño das imaxes) e Reparar. |
 | Seguridade | Protexer, Desbloquear, Limpar (metadatos, scripts, anexos, ligazóns, comentarios) e Tapar (zonas ou datos buscados: correos, teléfonos, IBAN e DNI; elimínase o contido de verdade). |
@@ -63,18 +67,19 @@ Varios PDF xuntos: Unir.
 
 ## Libros (EPUB, FB2) e cómics (CBZ)
 
-A app non rexeita ningún libro: se algún capítulo está cifrado, non se pode ler como texto (e a app di por que), pero os datos, a portada e o resto seguen funcionando. MOBI, AZW3 e CBR non van (formatos pechados ou con RAR). O visor de libros amosa só o texto, capítulo a capítulo (frechas ← →); o de cómics, unha páxina cada vez (← →, Inicio e Fin).
+A app non rexeita ningún libro: se algún capítulo está cifrado, non se pode ler como texto (e a app di por que), pero os datos, a portada e o resto seguen funcionando. MOBI, AZW3 e CBR non van (formatos pechados ou con RAR). O visor de libros amosa só o texto e ten dous modos: «Continuo» (todo seguido, como un PDF: os capítulos van cargándose ao chegar ao final) e «Páxinas» (o capítulo repártese en páxinas; pásase con ← →, a roda do rato, as beiras ou o cadro de páxina). Leva tamaño do texto (regra, + − e 0, ou Ctrl e roda) e tipo de letra (con ou sen serifa); os axustes lémbranse. O de cómics amosa unha páxina cada vez (← →, Inicio e Fin).
 
 | Tipo | Pestana | Que fai |
 |---|---|---|
 | EPUB | Converter | A TXT, Markdown e PDF (só texto, sen imaxes nin estilos). |
 | EPUB | Metadatos | Título, autoría, idioma, editorial, data, palabras clave, descrición, serie e portada, nunha copia nova («-etiquetado»). Só se tocan os campos que cambias; o resto do libro queda tal cal. |
-| EPUB | Extraer | A portada ou todas as imaxes, a ficheiros. |
+| EPUB | Extraer | A portada, ou as imaxes que se elixan: a lista leva miniaturas e tamaño, con «Todas» e «Ningunha», e só se gardan as marcadas. |
 | EPUB | Comprimir | Recomprime as imaxes (JPEG e PNG: calidade e lado máximo) nunha copia «-lixeiro»; só se garda unha imaxe nova se pesa menos. |
 | EPUB, FB2 | Información | Título, autoría, idioma, capítulos, palabras, e na vista Avanzada editorial, data, serie, identificador, versión, imaxes e portada. |
 | FB2 | Converter | A TXT, Markdown, PDF e EPUB. Extraer: a portada. |
 | CBZ | Converter | A PDF (unha páxina por imaxe). |
-| CBZ | Extraer / Comprimir | As páxinas a imaxes soltas / recomprimir as imaxes nunha copia «-lixeiro». |
+| CBZ | Extraer | As páxinas que se elixan nas miniaturas, co seu número no nome. |
+| CBZ | Comprimir | Recomprime as imaxes nunha copia «-lixeiro». |
 | CBZ | Información | Páxinas, tamaño da primeira, peso das imaxes e o que leve `ComicInfo.xml` (serie, número, autoría…). |
 
 Tamén: TXT e Markdown a EPUB (os títulos de nivel 1 e 2, ou liñas como «Capítulo 3», abren capítulo) e PDF a EPUB (só o texto; non se conserva a maquetación).
@@ -83,6 +88,8 @@ Tamén: TXT e Markdown a EPUB (os títulos de nivel 1 e 2, ou liñas como «Cap�
 
 - Subtítulos (SRT, VTT, ASS…): Converter, Resincronizar (desprazar, dous puntos, cambio de cadencia), **Traducir** (galego, español, catalán e inglés con Opus-MT en WebAssembly; baixa uns 120 MB por sentido a primeira vez de Hugging Face e despois traballa sen conexión; o inglés é a ponte; tradución automática, a revisar) e Información.
 - Texto e documentos de Office: Converter (Office con Microsoft Office ou LibreOffice) e Información.
+- **Office só co texto (sen Office)**: DOCX, ODT, PPTX, ODP, XLSX e ODS léense e conviértense sen Microsoft Office nin LibreOffice. Documentos e presentacións saen a TXT, Markdown e EPUB (títulos polos estilos, énfase, listas, táboas en liñas de «a | b», diapositivas como capítulos co título e as notas do orador como citas); as follas de cálculo, a CSV (a primeira folla con datos, con comiñas dobres), Markdown (unha táboa por folla) e TXT (tabuladores). As datas das follas saen como datas. Non levan a maquetación, as imaxes nin as fórmulas (só o valor). O visor de Office, se non hai Office, amosa o texto igual («Vista só de texto»). Os formatos antigos (DOC, XLS, PPT, RTF) e os documentos con contrasinal non se len; para eles segue valendo Office. Tamén está na web («Documento a texto»).
+- **SVG**: Converter a PNG, WebP ou JPG co ancho que se elixa (o alto segue a proporción); o PNG e o WebP poden levar fondo transparente e o JPG leva fondo branco. O fondo escóllese como no resto da app (transparente, branco, negro, gris ou personalizado; o JPG non ten «Transparente»). Tamén está na web.
 - Modelos 3D (glTF, FBX, OBJ…): Converter, Escena (visor, apariencia, luz, materiais, texturas) e Información.
 
 ## Fóra das pestanas
@@ -124,4 +131,4 @@ Páxinas: **Inicio** (presenta a web, co trasno animado que pestanexa), **Ferram
 | Audio e vídeo | Converter audio, Comprimir vídeo, Cortar, Velocidade e volume, Unir audios, Vídeo a GIF, Fotograma e Transcribir |
 | Subtítulos | Converter, Resincronizar e Traducir |
 
-Fican só na app: anotar, editar vídeo con vista previa, pistas MKV, descargas por ligazón e torrents, tapar datos nun PDF, OCR de PDF, cifrar PDF, visor 3D, Office e o menú do Explorador.
+Fican só na app: anotar, editar vídeo con vista previa, pistas MKV, descargas por ligazón e torrents, tapar datos nun PDF, editar o texto dun PDF, OCR de PDF, cifrar PDF, visor 3D, Office con Microsoft Office ou LibreOffice, audiolibros con capítulos e o menú do Explorador.

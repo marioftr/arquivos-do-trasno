@@ -52,7 +52,7 @@ const ev = async (expr) => {
 const view = (w, h, mobile) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile });
 const go = async (hash) => (await ev(`location.hash=${JSON.stringify(hash)}`), await sleep(500));
 
-const TOOLS = ["converter", "redimensionar", "comprimir", "restaurar", "xirar", "ocr", "quitar-fondo", "unir-pdf", "dividir-pdf", "xirar-pdf", "imaxes-a-pdf", "pdf-imaxes", "pdf-texto", "comprimir-pdf", "audio", "cortar", "gif", "transcribir", "traducir", "recortar", "dividir-imaxe", "xuntar-imaxes", "iconas", "info-imaxe", "ordenar-pdf", "recortar-pdf", "marca-pdf", "numeros-pdf", "limpar-pdf", "info-pdf", "video", "axustar", "unir-audios", "fotograma", "converter-subs", "resincronizar"];
+const TOOLS = ["converter", "redimensionar", "comprimir", "restaurar", "xirar", "ocr", "quitar-fondo", "unir-pdf", "dividir-pdf", "xirar-pdf", "imaxes-a-pdf", "pdf-imaxes", "pdf-texto", "comprimir-pdf", "audio", "cortar", "gif", "transcribir", "traducir", "recortar", "dividir-imaxe", "xuntar-imaxes", "iconas", "info-imaxe", "ordenar-pdf", "recortar-pdf", "marca-pdf", "numeros-pdf", "limpar-pdf", "info-pdf", "video", "axustar", "unir-audios", "fotograma", "converter-subs", "resincronizar", "svg", "doc-texto"];
 const NET = !!process.env.TRASNO_WEB_NET; // as probas que descargan motores e modelos (uns cantos centos de MB) só se piden
 let fails = 0;
 const ok = (cond, what, detail = "") => {
@@ -210,6 +210,94 @@ try {
   await go("#/info-pdf");
   await ev(`(async () => { await __t.feed([window.__pdf]); await __t.go(); })()`);
   ok(/Páxinas: 3/.test(await ev(txt)), "información do PDF: 3 páxinas", await ev(txt));
+
+  console.log("\n▶ SVG a imaxe");
+  const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><circle cx="100" cy="50" r="40" fill="#ff0000"/></svg>';
+  // Garda o resultado nº `i` e devolve (blob → bytes en base64) para mirar o que hai dentro.
+  await ev(`window.__saved = async (i) => { window.__grab = []; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__grab.push(this.href); }; document.querySelectorAll('.results li')[i].querySelector('.save:last-of-type').click(); await __t.sleep(250); return await (await fetch(window.__grab[0])).blob(); };
+    window.__px = async (blob, x, y) => { const b = await createImageBitmap(blob); const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const g = c.getContext('2d'); g.drawImage(b, 0, 0); return { w: b.width, h: b.height, p: [...g.getImageData(x, y, 1, 1).data] }; };`);
+  await go("#/svg");
+  await ev(`(async () => { await __t.feed([new File([${JSON.stringify(SVG)}], 'forma.svg', { type: 'image/svg+xml' })]); await __t.go(); })()`);
+  let sv = await ev(`__t.results()`);
+  ok(sv.length === 1 && sv[0].startsWith("forma.png") && /200 × 100/.test(sv[0]), "SVG a PNG co tamaño do SVG (200 × 100)", sv.join(" | ") + (await ev(`document.querySelector('.results .warn')?.innerText ?? ''`)));
+  let px = await ev(`(async () => { const r = await __px(await __saved(0), 100, 50); const c = await __px(await __saved(0), 2, 2); return { centre: r.p, corner: c.p, w: r.w, h: r.h }; })()`);
+  ok(px.centre[0] > 240 && px.centre[1] < 15 && px.centre[3] === 255, "o círculo sae vermello no centro", px.centre.join());
+  ok(px.corner[3] === 0, "o fondo sae transparente por defecto", px.corner.join());
+  await setText("400");
+  await ev(`__t.go()`);
+  ok(/400 × 200/.test((await ev(`__t.results()`)).join()), "ao ancho 400 a altura segue a proporción (200)");
+  await pick("svg-bg", "black");
+  await ev(`__t.go()`);
+  px = await ev(`(async () => (await __px(await __saved(0), 2, 2)).p)()`);
+  ok(px.join() === "0,0,0,255", "co fondo negro, a esquina sae negra e opaca", px.join());
+  await pick("svg-bg", "color");
+  await ev(`(() => { const t = [...document.querySelectorAll('input[type=text]')].find((x) => x.id.endsWith('-color')); t.value = '#00ff00'; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await ev(`__t.go()`);
+  px = await ev(`(async () => (await __px(await __saved(0), 2, 2)).p)()`);
+  ok(px.join() === "0,255,0,255", "co fondo personalizado, a esquina sae da cor elixida", px.join());
+  await ev(`(() => { const t = [...document.querySelectorAll('input[type=text]')].find((x) => x.id.endsWith('-color')); t.value = 'verde'; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await ev(`__t.go()`);
+  ok(/hexadecimal/.test(await ev(`document.querySelector('.results .warn')?.innerText ?? ''`)), "unha cor que non é hexadecimal di o motivo");
+  await pick("svg-bg", "transparent");
+  await pick("svg-format", "image/jpeg");
+  await ev(`__t.go()`);
+  px = await ev(`(async () => { const b = await __saved(0); return { t: b.type, p: (await __px(b, 2, 2)).p }; })()`);
+  ok(px.t === "image/jpeg" && px.p[0] > 250 && px.p[1] > 250 && px.p[2] > 250, "o JPG co fondo transparente sae sobre branco", JSON.stringify(px));
+  await ev(`(async () => { await __t.feed([new File(['isto non é un svg'], 'roto.svg', { type: 'image/svg+xml' })]); await __t.go(); })()`);
+  ok(/non é un SVG válido/.test(await ev(`document.querySelector('.results .warn')?.innerText ?? ''`)), "un SVG roto di o motivo");
+
+  console.log("\n▶ documento a texto (Office de verdade, sen Office)");
+  const fx = path.join(repo, "crates", "trasno-engine", "tests", "fixtures", "office");
+  const b64 = (n) => fs.readFileSync(path.join(fx, n)).toString("base64");
+  await ev(`window.__real = (n, b64) => new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], n, { type: 'application/octet-stream' }); window.__text = async (i) => await (await __saved(i)).text()`);
+  const docs = {};
+  for (const n of ["real.docx", "real.odt", "real.pptx", "real.odp", "real.xlsx", "real.ods"]) docs[n] = b64(n);
+  const load = (names) => ev(`(async () => { await __t.feed([${names.map((n) => `__real(${JSON.stringify(n)}, ${JSON.stringify(docs[n])})`).join(",")}]); })()`);
+  // Cada caso empeza dunha pantalla limpa (se non, os ficheiros anteriores seguen na lista).
+  const doc = async (names, fmt) => {
+    await go("");
+    await go("#/doc-texto");
+    await load(names);
+    await pick("doc-texto-format", fmt);
+    await ev(`__t.go()`);
+  };
+  const warn = () => ev(`document.querySelector('.results .warn')?.innerText ?? ''`);
+  await doc(["real.docx"], "md");
+  let dt = await ev(`__text(0)`);
+  ok(dt.includes("## A noite") && dt.includes("Era unha *moi* **escura** noite, con acentos: ñ á ç.") && dt.includes("- Primeiro\n- Segundo") && dt.includes("Nome | Idade") && dt.includes("## O día"), "DOCX a Markdown: capítulos, énfase, listas e táboas", dt);
+  await doc(["real.odt"], "md");
+  dt = await ev(`__text(0)`);
+  ok(/## A noite/.test(dt) && /Ana \| 31/.test(dt) && /\*moi\* \*\*escura\*\*/.test(dt), "ODT a Markdown", dt);
+  await doc(["real.pptx"], "txt");
+  dt = await ev(`__text(0)`);
+  ok(dt.indexOf("Benvida") >= 0 && dt.indexOf("Benvida") < dt.indexOf("Nota do orador") && dt.indexOf("Nota do orador") < dt.indexOf("Peche") && dt.includes("Grazas"), "PPTX a TXT: diapositivas en orde e notas do orador", dt);
+  await doc(["real.odp"], "txt");
+  dt = await ev(`__text(0)`);
+  ok(/Benvida[\s\S]*Primeiro punto[\s\S]*Peche/.test(dt), "ODP a TXT", dt);
+  await doc(["real.xlsx"], "csv");
+  dt = await ev(`__text(0)`);
+  ok(dt === 'Nome,Cidade,Data,Total\r\n"Ana, a de Lugo",Ourense,2024-01-01,0.3\r\n\r\nFin,,2024-01-01 12:00,TRUE\r\n', "XLSX a CSV: comiñas, datas e cifras", JSON.stringify(dt));
+  await doc(["real.ods"], "csv");
+  ok(/^Nome,Cidade,Data,Total\r\n"Ana, a de Lugo",Ourense,/.test(await ev(`__text(0)`)), "ODS a CSV");
+  await doc(["real.xlsx"], "md");
+  dt = await ev(`__text(0)`);
+  ok(dt.includes("## Outra") && dt.includes("| Nome | Cidade | Data | Total |") && dt.includes("| --- | --- | --- | --- |"), "XLSX a Markdown: unha táboa por folla", dt);
+  await doc(["real.docx", "real.xlsx"], "epub");
+  const epub = await ev(`(async () => { const b = await __saved(0); const u = new Uint8Array(await b.arrayBuffer()); return { head: new TextDecoder().decode(u.slice(30, 58)), res: __t.results() }; })()`);
+  ok(/^mimetypeapplication\/epub\+zip/.test(epub.head) && /2 capítulos/.test(epub.res[0]), "DOCX a EPUB: ZIP co mimetype primeiro e dous capítulos", JSON.stringify(epub));
+  ok(epub.res.length === 1 && /Só os documentos e as presentacións van a EPUB/.test(await warn()), "no mesmo lote, a folla de cálculo a EPUB di o motivo e o resto sae", await warn());
+  await doc(["real.docx"], "csv");
+  ok(/Só as follas de cálculo van a CSV/.test(await warn()), "un documento a CSV di o motivo", await warn());
+  await go("");
+  await go("#/doc-texto");
+  await pick("doc-texto-format", "txt");
+  await ev(`(async () => { await __t.feed([new File(['non son un zip'], 'roto.docx')]); await __t.go(); })()`);
+  ok(/non é un paquete válido/.test(await warn()), "un DOCX estragado di o motivo", await warn());
+  await go("");
+  await go("#/doc-texto");
+  await pick("doc-texto-format", "txt");
+  await ev(`(async () => { const h = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]); await __t.feed([new File([h], 'cifrado.docx')]); await __t.go(); })()`);
+  ok(/contrasinal/.test(await warn()), "un documento con contrasinal ou antigo di o motivo", await warn());
 
   console.log("\n▶ subtítulos");
   const SRT = "1\\n00:00:01,000 --> 00:00:03,000\\nOla\\n\\n2\\n00:00:04,000 --> 00:00:05,500\\nAdeus\\n";

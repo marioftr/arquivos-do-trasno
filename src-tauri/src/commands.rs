@@ -204,6 +204,35 @@ pub async fn trim_media(
     .await
 }
 
+/// Capítulos dun audiolibro (baleiro se o ficheiro non ten).
+#[tauri::command]
+pub async fn audio_chapters(path: String) -> Result<Vec<trasno_engine::audiobook::AudioChapter>, String> {
+    blocking(move || trasno_engine::audiobook::chapters(&PathBuf::from(path)).map_err(to_err)).await
+}
+
+/// Saca os capítulos elixidos (posicións) en ficheiros aparte dentro de `dir`.
+#[tauri::command]
+pub async fn audio_split_chapters(input: String, dir: String, picks: Vec<usize>, format: String) -> Result<Vec<String>, String> {
+    blocking(move || {
+        trasno_engine::ffmpeg::begin_job();
+        trasno_engine::audiobook::split_chapters(&PathBuf::from(input), &PathBuf::from(dir), &picks, &format)
+            .map(|v| v.into_iter().map(|p| p.to_string_lossy().to_string()).collect())
+            .map_err(to_err)
+    })
+    .await
+}
+
+/// Xunta os ficheiros nun M4B cun capítulo por ficheiro.
+#[tauri::command]
+pub async fn join_audiobook(inputs: Vec<String>, output: String, overwrite: bool, title: String, author: String, kbps: u32) -> Result<String, String> {
+    let inputs: Vec<PathBuf> = inputs.into_iter().map(PathBuf::from).collect();
+    blocking(move || {
+        trasno_engine::ffmpeg::begin_job();
+        trasno_engine::audiobook::join_audiobook(&inputs, &PathBuf::from(output), overwrite, &title, &author, kbps).map(|p| p.to_string_lossy().to_string()).map_err(to_err)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn concat_media(inputs: Vec<String>, output: String, overwrite: bool) -> Result<String, String> {
     let inputs: Vec<PathBuf> = inputs.into_iter().map(PathBuf::from).collect();
@@ -599,6 +628,73 @@ pub async fn book_extract_images(input: String, dir: String, only_cover: bool) -
             .map_err(to_err)
     })
     .await
+}
+
+/// Lista as imaxes dun EPUB (a portada primeiro), co seu tamaño.
+#[tauri::command]
+pub async fn book_images(path: String) -> Result<Vec<trasno_engine::ebook::BookImage>, String> {
+    blocking(move || trasno_engine::ebook::images(&PathBuf::from(path)).map_err(to_err)).await
+}
+
+/// Miniatura dunha imaxe dun libro ou dunha páxina de cómic nun ficheiro temporal (a imaxe tal cal se non se pode reducir).
+fn thumb_file(path: &str, tag: &str, bytes: Vec<u8>, fallback_ext: &str) -> Result<String, String> {
+    let (ext, data) = match trasno_engine::comic::thumbnail(&bytes, 240) {
+        Some((e, d)) => (e.to_string(), d),
+        None => (fallback_ext.to_string(), bytes),
+    };
+    let out = book_preview_path(path, &format!("{tag}-mini"), &ext)?;
+    if !out.exists() {
+        std::fs::write(&out, data).map_err(|e| e.to_string())?;
+    }
+    Ok(out.to_string_lossy().to_string())
+}
+
+/// Miniatura dunha imaxe dun EPUB.
+#[tauri::command]
+pub async fn book_image_thumb(path: String, name: String) -> Result<String, String> {
+    blocking(move || {
+        use std::hash::{Hash, Hasher};
+        let (media, bytes) = trasno_engine::ebook::image_bytes(&PathBuf::from(&path), &name).map_err(to_err)?;
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        name.hash(&mut h);
+        let ext = match media.as_str() {
+            "image/png" => "png",
+            "image/gif" => "gif",
+            "image/webp" => "webp",
+            "image/svg+xml" => "svg",
+            _ => "jpg",
+        };
+        thumb_file(&path, &format!("im{:x}", h.finish()), bytes, ext)
+    })
+    .await
+}
+
+/// Garda só as imaxes elixidas dun EPUB nun cartafol.
+#[tauri::command]
+pub async fn book_extract_selected(input: String, dir: String, names: Vec<String>) -> Result<Vec<String>, String> {
+    blocking(move || {
+        trasno_engine::ebook::extract_selected(&PathBuf::from(input), &PathBuf::from(dir), &names)
+            .map(|v| v.into_iter().map(|p| p.to_string_lossy().to_string()).collect())
+            .map_err(to_err)
+    })
+    .await
+}
+
+/// Miniatura dunha páxina dun cómic.
+#[tauri::command]
+pub async fn comic_thumb(path: String, index: usize) -> Result<String, String> {
+    blocking(move || {
+        let (name, bytes) = trasno_engine::comic::page_bytes(&PathBuf::from(&path), index).map_err(to_err)?;
+        let ext = name.rsplit('.').next().map(|e| e.to_lowercase()).unwrap_or_else(|| "jpg".into());
+        thumb_file(&path, &format!("pax{index}"), bytes, &ext)
+    })
+    .await
+}
+
+/// Garda só as páxinas elixidas dun cómic (a partir do 0) nun cartafol.
+#[tauri::command]
+pub async fn comic_extract_selected(input: String, dir: String, pages: Vec<usize>) -> Result<Vec<String>, String> {
+    blocking(move || trasno_engine::comic::extract_some(&PathBuf::from(input), &PathBuf::from(dir), &pages).map(|v| v.into_iter().map(|p| p.to_string_lossy().to_string()).collect()).map_err(to_err)).await
 }
 
 /// Nomes das páxinas dun cómic CBZ, en orde de lectura.
@@ -1474,6 +1570,22 @@ pub async fn pdf_redact(request: tauri::ipc::Request<'_>) -> Result<trasno_engin
     .await
 }
 
+/// Que quitaría de verdade cada zona antes de editar o texto (e se a páxina o permite). Non cambia nada.
+#[tauri::command]
+pub async fn pdf_edit_probe(input: String, zones: Vec<trasno_engine::pdf_redact::Zone>) -> Result<Vec<trasno_engine::pdf_edit::Probe>, String> {
+    blocking(move || trasno_engine::pdf_edit::probe(&PathBuf::from(input), &zones).map_err(to_err)).await
+}
+
+/// Cambia texto dun PDF: quita o antigo da zona e escribe o novo no seu sitio.
+#[tauri::command]
+pub async fn pdf_edit_text(input: String, output: String, overwrite: bool, edits: Vec<trasno_engine::pdf_edit::TextEdit>) -> Result<trasno_engine::pdf_edit::EditReport, String> {
+    blocking(move || {
+        let (i, o) = paths(input, output);
+        trasno_engine::pdf_edit::edit_text(&i, &o, overwrite, &edits).map_err(to_err)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn pdf_list_attachments(input: String) -> Result<Vec<trasno_engine::pdf_more::Attachment>, String> {
     blocking(move || trasno_engine::pdf_more::list_attachments(&PathBuf::from(input)).map_err(to_err)).await
@@ -2069,6 +2181,12 @@ pub async fn convert_office(input: String, output: String, overwrite: bool) -> R
             .map_err(to_err)
     })
     .await
+}
+
+/// Converte un documento de Office só a partir do seu texto (TXT, Markdown, EPUB; CSV nas follas de cálculo), sen Office.
+#[tauri::command]
+pub async fn convert_office_text(input: String, output: String, overwrite: bool) -> Result<String, String> {
+    blocking(move || trasno_engine::office_text::convert(&PathBuf::from(input), &PathBuf::from(output), overwrite).map(|p| p.to_string_lossy().to_string()).map_err(to_err)).await
 }
 
 #[tauri::command]

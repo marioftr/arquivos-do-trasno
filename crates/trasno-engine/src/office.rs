@@ -136,6 +136,10 @@ pub fn soffice_path() -> Option<PathBuf> {
 }
 
 pub fn status() -> OfficeStatus {
+    // Para as probas: finxe que non hai Office (TRASNO_NO_OFFICE=1), sen tocar o equipo.
+    if std::env::var_os("TRASNO_NO_OFFICE").is_some() {
+        return OfficeStatus { word: false, excel: false, powerpoint: false, libreoffice: false };
+    }
     OfficeStatus {
         word: com_registered("Word.Application"),
         excel: com_registered("Excel.Application"),

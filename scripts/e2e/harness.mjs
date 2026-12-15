@@ -70,7 +70,7 @@ function unlinkTools(root) {
 }
 
 /** Arranca a app (e vite se fai falta) e devolve o obxecto `app` coas axudas. */
-export async function launch({ tessdata = false } = {}) {
+export async function launch({ tessdata = false, noOffice = false } = {}) {
   const exeSrc = path.join(repo, "target", "debug", "trasno.exe");
   if (!fs.existsSync(exeSrc)) throw new Error("Falta target/debug/trasno.exe: executa antes «cargo build -p trasno».");
   const root = path.join(process.env.TRASNO_E2E_ROOT || os.tmpdir(), "trasno-e2e");
@@ -97,6 +97,8 @@ export async function launch({ tessdata = false } = {}) {
       ...process.env,
       // Sen yt-dlp nin whisper.cpp do sistema: as probas das extensións mandan só o que hai no perfil illado.
       TRASNO_ONLY_OWN_TOOLS: "1",
+      // Os escenarios que o piden fan coma se o equipo non tivese Office (nin LibreOffice).
+      ...(noOffice ? { TRASNO_NO_OFFICE: "1" } : {}),
       TEMP: path.join(root, "tmp"),
       TMP: path.join(root, "tmp"),
       LOCALAPPDATA: path.join(root, "lad"),

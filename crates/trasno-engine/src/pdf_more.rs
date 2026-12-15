@@ -524,7 +524,7 @@ pub fn redact_plan(input: &Path, zones: &[crate::pdf_redact::Zone]) -> Result<Ve
         let id = *ids.get(&page).ok_or(EngineError::PageMissing { page, total: ids.len() as u32 })?;
         let here: Vec<&crate::pdf_redact::Zone> = zones.iter().filter(|z| z.page == page).collect();
         let rects = crate::pdf_redact::zone_rects(&doc, id, &here);
-        if let Err(why) = crate::pdf_redact::clean_page(&mut doc, id, &rects) {
+        if let Err(why) = crate::pdf_redact::clean_page(&mut doc, id, &rects, &vec![crate::pdf_redact::BLACK; rects.len()], &mut Default::default()) {
             need.push((page, why));
         }
     }
@@ -559,7 +559,7 @@ pub fn redact_zones(input: &Path, output: &Path, overwrite: bool, zones: &[crate
         }
         let here: Vec<&crate::pdf_redact::Zone> = zones.iter().filter(|z| z.page == page).collect();
         let rects = crate::pdf_redact::zone_rects(&doc, id, &here);
-        match crate::pdf_redact::clean_page(&mut doc, id, &rects) {
+        match crate::pdf_redact::clean_page(&mut doc, id, &rects, &vec![crate::pdf_redact::BLACK; rects.len()], &mut Default::default()) {
             Ok(removed) => {
                 gone.extend(removed);
                 cleaned += 1;

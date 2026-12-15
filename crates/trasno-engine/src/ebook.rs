@@ -290,12 +290,12 @@ fn strip_html(s: &str) -> String {
 
 // ------------------------------------------------------------------ paquete ZIP
 
-type Zip = zip::ZipArchive<std::fs::File>;
+pub(crate) type Zip = zip::ZipArchive<std::fs::File>;
 
 /// O máis que se le dunha entrada dun paquete (un capítulo ou unha imaxe de 512 MB xa non é un libro normal).
 pub const MAX_ENTRY: u64 = 512 << 20;
 
-fn open_zip(path: &Path) -> Result<Zip> {
+pub(crate) fn open_zip(path: &Path) -> Result<Zip> {
     if !path.is_file() {
         return Err(EngineError::InputNotFound(path.to_path_buf()));
     }
@@ -341,7 +341,7 @@ fn dir_of(path: &str) -> String {
     path.rsplit_once('/').map(|(d, _)| d.to_string()).unwrap_or_default()
 }
 
-fn read_entry(z: &mut Zip, name: &str) -> Option<Vec<u8>> {
+pub(crate) fn read_entry(z: &mut Zip, name: &str) -> Option<Vec<u8>> {
     let real = if z.by_name(name).is_ok() {
         name.to_string()
     } else {
@@ -355,7 +355,7 @@ fn read_entry(z: &mut Zip, name: &str) -> Option<Vec<u8>> {
     Some(buf)
 }
 
-fn read_text(z: &mut Zip, name: &str) -> Option<String> {
+pub(crate) fn read_text(z: &mut Zip, name: &str) -> Option<String> {
     let b = read_entry(z, name)?;
     Some(decode_xml(&b))
 }
@@ -562,12 +562,12 @@ struct Seg {
 
 /// Acumula o texto dun bloque con cursiva e negra.
 #[derive(Default)]
-struct Acc {
+pub(crate) struct Acc {
     segs: Vec<Seg>,
 }
 
 impl Acc {
-    fn push(&mut self, t: &str, em: bool, strong: bool, pre: bool) {
+    pub(crate) fn push(&mut self, t: &str, em: bool, strong: bool, pre: bool) {
         if t.is_empty() {
             return;
         }
@@ -586,10 +586,10 @@ impl Acc {
             _ => self.segs.push(Seg { text, em, strong }),
         }
     }
-    fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.segs.iter().all(|s| s.text.trim().is_empty())
     }
-    fn take(&mut self, kind: Kind, level: u8) -> Option<Block> {
+    pub(crate) fn take(&mut self, kind: Kind, level: u8) -> Option<Block> {
         let segs = std::mem::take(&mut self.segs);
         if segs.iter().all(|s| s.text.trim().is_empty()) {
             return None;
@@ -1031,6 +1031,7 @@ pub fn read_book(path: &Path) -> Result<Book> {
     match crate::formats::extension_of(path).as_deref() {
         Some("epub") => read_epub(path, true),
         Some("fb2") => read_fb2(path, true),
+        Some(e) if crate::office_text::is_text_ext(e) => crate::office_text::read(path),
         _ => Err(EngineError::UnknownSourceFormat(path.to_path_buf())),
     }
 }
@@ -1086,11 +1087,13 @@ pub fn outline(path: &Path) -> Result<Outline> {
     let b = match crate::formats::extension_of(path).as_deref() {
         Some("epub") => read_epub(path, false)?,
         Some("fb2") => read_fb2(path, false)?,
+        Some(e) if crate::office_text::is_text_ext(e) => crate::office_text::read(path)?,
         _ => return Err(EngineError::UnknownSourceFormat(path.to_path_buf())),
     };
     let has_cover = match crate::formats::extension_of(path).as_deref() {
         Some("epub") => open_zip(path).and_then(|mut z| load_opf(&mut z)).map(|o| cover_item(&o).is_some()).unwrap_or(false),
-        _ => read_fb2(path, true).map(|b| b.cover.is_some()).unwrap_or(false),
+        Some("fb2") => read_fb2(path, true).map(|b| b.cover.is_some()).unwrap_or(false),
+        _ => false,
     };
     let titles = b.chapters.iter().enumerate().map(|(i, c)| if c.title.is_empty() { format!("{}", i + 1) } else { c.title.clone() }).collect();
     Ok(Outline { meta: b.meta, titles, has_cover })
@@ -1105,6 +1108,7 @@ pub fn chapter(path: &Path, index: usize) -> Result<Chapter> {
             epub_chapters(&mut z, &opf, Some(index)).into_iter().next().ok_or_else(|| EngineError::Book("Ese capítulo non existe.".into()))
         }
         Some("fb2") => read_fb2(path, false)?.chapters.into_iter().nth(index).ok_or_else(|| EngineError::Book("Ese capítulo non existe.".into())),
+        Some(e) if crate::office_text::is_text_ext(e) => crate::office_text::read(path)?.chapters.into_iter().nth(index).ok_or_else(|| EngineError::Book("Ese capítulo non existe.".into())),
         _ => Err(EngineError::UnknownSourceFormat(path.to_path_buf())),
     }
 }
@@ -1714,7 +1718,7 @@ fn decode_text(bytes: &[u8]) -> String {
     }
 }
 
-fn write_string(output: &Path, overwrite: bool, s: &str) -> Result<PathBuf> {
+pub(crate) fn write_string(output: &Path, overwrite: bool, s: &str) -> Result<PathBuf> {
     if s.trim().is_empty() {
         return bad("O libro non ten texto: non hai nada que gardar.");
     }
@@ -2036,29 +2040,51 @@ fn safe_name(name: &str) -> String {
     if s.trim_matches('.').is_empty() { "imaxe".into() } else { s }
 }
 
-/// Garda no cartafol `dir` as imaxes do libro (ou só a portada). Non pisa nada: se o nome existe, engade un número.
-pub fn extract_images(input: &Path, dir: &Path, only_cover: bool) -> Result<Vec<PathBuf>> {
-    let mut z = open_zip(input)?;
-    let mut list: Vec<(String, Vec<u8>)> = Vec::new();
+/// Unha imaxe do libro, para listala antes de sacala.
+#[derive(Debug, Clone, Serialize)]
+pub struct BookImage {
+    /// Ruta dentro do paquete: é como se pide despois.
+    pub name: String,
+    pub media: String,
+    pub bytes: u64,
+    pub cover: bool,
+}
+
+const FB2_IMAGES: &str = "Os FB2 levan as imaxes dentro do texto: só se pode sacar a portada con «Portada».";
+
+/// As imaxes dun EPUB (a portada primeiro), co seu tamaño.
+pub fn images(input: &Path) -> Result<Vec<BookImage>> {
     if crate::formats::extension_of(input).as_deref() == Some("fb2") {
-        return bad("Os FB2 levan as imaxes dentro do texto: só se pode sacar a portada con «Portada».");
+        return bad(FB2_IMAGES);
     }
+    let mut z = open_zip(input)?;
     let opf = load_opf(&mut z)?;
-    if only_cover {
-        let Some(c) = cover_item(&opf) else { return bad("Este libro non ten portada.") };
-        let name = format!("portada.{}", ext_of_mime(&c.media));
-        let bytes = read_entry(&mut z, &c.href).ok_or_else(|| EngineError::Book("Este libro non ten portada.".into()))?;
-        list.push((name, bytes));
-    } else {
-        for item in opf.items.iter().filter(|i| i.media.starts_with("image/")) {
-            if let Some(b) = read_entry(&mut z, &item.href) {
-                list.push((safe_name(&item.href), b));
-            }
+    let cover = cover_item(&opf).map(|c| c.href.clone());
+    let mut out: Vec<BookImage> = Vec::new();
+    for item in opf.items.iter().filter(|i| i.media.starts_with("image/")) {
+        if out.iter().any(|o| o.name == item.href) {
+            continue;
         }
-        if list.is_empty() {
-            return bad("Este libro non ten imaxes.");
-        }
+        let Ok(f) = z.by_name(&item.href) else { continue };
+        out.push(BookImage { name: item.href.clone(), media: item.media.clone(), bytes: f.size(), cover: cover.as_deref() == Some(item.href.as_str()) });
     }
+    if out.is_empty() {
+        return bad("Este libro non ten imaxes.");
+    }
+    out.sort_by_key(|i| !i.cover);
+    Ok(out)
+}
+
+/// Os bytes dunha imaxe do libro (só as que o propio libro declara) e o seu tipo.
+pub fn image_bytes(input: &Path, name: &str) -> Result<(String, Vec<u8>)> {
+    let mut z = open_zip(input)?;
+    let opf = load_opf(&mut z)?;
+    let item = opf.items.iter().find(|i| i.media.starts_with("image/") && i.href == name).ok_or_else(|| EngineError::Book("Esa imaxe non está no libro.".into()))?;
+    let bytes = read_entry(&mut z, &item.href).ok_or_else(|| EngineError::Book("Non puiden ler esa imaxe.".into()))?;
+    Ok((item.media.clone(), bytes))
+}
+
+fn write_images(dir: &Path, list: Vec<(String, Vec<u8>)>) -> Result<Vec<PathBuf>> {
     std::fs::create_dir_all(dir)?;
     let mut out = Vec::new();
     for (name, bytes) in list {
@@ -2067,6 +2093,43 @@ pub fn extract_images(input: &Path, dir: &Path, only_cover: bool) -> Result<Vec<
         out.push(target);
     }
     Ok(out)
+}
+
+/// Garda no cartafol `dir` as imaxes do libro (ou só a portada). Non pisa nada: se o nome existe, engade un número.
+pub fn extract_images(input: &Path, dir: &Path, only_cover: bool) -> Result<Vec<PathBuf>> {
+    if only_cover {
+        if crate::formats::extension_of(input).as_deref() == Some("fb2") {
+            return bad(FB2_IMAGES);
+        }
+        let mut z = open_zip(input)?;
+        let opf = load_opf(&mut z)?;
+        let Some(c) = cover_item(&opf) else { return bad("Este libro non ten portada.") };
+        let bytes = read_entry(&mut z, &c.href).ok_or_else(|| EngineError::Book("Este libro non ten portada.".into()))?;
+        return write_images(dir, vec![(format!("portada.{}", ext_of_mime(&c.media)), bytes)]);
+    }
+    let all: Vec<String> = images(input)?.into_iter().map(|i| i.name).collect();
+    extract_selected(input, dir, &all)
+}
+
+/// Garda só as imaxes pedidas (as rutas de `images`), sen repetir e na orde pedida.
+pub fn extract_selected(input: &Path, dir: &Path, names: &[String]) -> Result<Vec<PathBuf>> {
+    if crate::formats::extension_of(input).as_deref() == Some("fb2") {
+        return bad(FB2_IMAGES);
+    }
+    let mut z = open_zip(input)?;
+    let opf = load_opf(&mut z)?;
+    let mut seen = std::collections::HashSet::new();
+    let mut list: Vec<(String, Vec<u8>)> = Vec::new();
+    for n in names.iter().filter(|n| seen.insert(n.as_str())) {
+        let item = opf.items.iter().find(|i| i.media.starts_with("image/") && &i.href == n).ok_or_else(|| EngineError::Book("Esa imaxe non está no libro.".into()))?;
+        if let Some(b) = read_entry(&mut z, &item.href) {
+            list.push((safe_name(&item.href), b));
+        }
+    }
+    if list.is_empty() {
+        return bad("Non hai ningunha imaxe que sacar.");
+    }
+    write_images(dir, list)
 }
 
 /// Ruta libre dentro de `dir` co nome pedido (ou co nome e un número).
@@ -2364,5 +2427,47 @@ mod tests {
         b.meta.language = "g\"l<&".into();
         write_epub(&b, &out, false).unwrap();
         assert_eq!(info(&out).unwrap().chapters, 1);
+    }
+
+    #[test]
+    fn lista_e_saca_so_as_imaxes_elixidas() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("l.epub");
+        let o = zip::write::SimpleFileOptions::default();
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
+        w.start_file("mimetype", o).unwrap();
+        w.write_all(b"application/epub+zip").unwrap();
+        w.start_file("META-INF/container.xml", o).unwrap();
+        w.write_all(b"<container><rootfiles><rootfile full-path=\"c.opf\"/></rootfiles></container>").unwrap();
+        w.start_file("c.opf", o).unwrap();
+        w.write_all(b"<package version=\"3.0\"><metadata xmlns:dc=\"x\"><dc:title>T</dc:title></metadata><manifest>\
+            <item id=\"d\" href=\"d.xhtml\" media-type=\"application/xhtml+xml\"/>\
+            <item id=\"a\" href=\"img/a.png\" media-type=\"image/png\"/>\
+            <item id=\"b\" href=\"img/b.jpg\" media-type=\"image/jpeg\"/>\
+            <item id=\"c\" href=\"img/c.jpg\" media-type=\"image/jpeg\" properties=\"cover-image\"/></manifest><spine><itemref idref=\"d\"/></spine></package>").unwrap();
+        w.start_file("d.xhtml", o).unwrap();
+        w.write_all(b"<html><body><p>Texto</p></body></html>").unwrap();
+        for (n, len) in [("img/a.png", 3usize), ("img/b.jpg", 5), ("img/c.jpg", 7)] {
+            w.start_file(n, o).unwrap();
+            w.write_all(&vec![1u8; len]).unwrap();
+        }
+        w.finish().unwrap();
+
+        let list = images(&p).unwrap();
+        assert_eq!(list.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), vec!["img/c.jpg", "img/a.png", "img/b.jpg"], "a portada vai primeiro");
+        assert!(list[0].cover && !list[1].cover);
+        assert_eq!(list[1].bytes, 3);
+
+        let out = dir.path().join("sacadas");
+        let got = extract_selected(&p, &out, &["img/b.jpg".into(), "img/b.jpg".into(), "img/a.png".into()]).unwrap();
+        assert_eq!(got.len(), 2, "sen repetir");
+        assert_eq!(std::fs::read(&got[0]).unwrap().len(), 5);
+        assert_eq!(std::fs::read_dir(&out).unwrap().count(), 2, "só as elixidas");
+        // Unha imaxe que o libro non declara non se saca (nin se sae do paquete).
+        assert!(extract_selected(&p, &out, &["d.xhtml".into()]).is_err());
+        assert!(extract_selected(&p, &out, &["../x.png".into()]).is_err());
+        assert!(extract_selected(&p, &out, &[]).is_err());
+        assert_eq!(image_bytes(&p, "img/c.jpg").unwrap().1.len(), 7);
+        assert!(image_bytes(&p, "c.opf").is_err());
     }
 }

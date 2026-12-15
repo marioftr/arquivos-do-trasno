@@ -16,6 +16,7 @@
 //!   sinatura dixital e a conversión doc↔pdf quedan para outra fase.
 
 pub mod animated;
+pub mod audiobook;
 pub mod clipboard;
 pub mod compress;
 pub mod cutout;
@@ -37,11 +38,14 @@ pub mod mkv;
 pub mod model3d;
 pub mod music_tags;
 pub mod office;
+pub mod office_text;
 pub mod pdf;
+pub mod pdf_edit;
 pub mod pdf_meta;
 pub mod pdf_more;
 pub mod pdf_redact;
 pub mod pdf_tools;
+mod standard_widths;
 pub mod resize;
 pub mod restore;
 pub mod silence;

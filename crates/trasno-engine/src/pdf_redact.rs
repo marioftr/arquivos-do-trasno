@@ -50,7 +50,22 @@ fn aabb(points: &[(f32, f32)]) -> Rect {
     r
 }
 fn hits(b: Rect, zones: &[Rect]) -> bool {
-    zones.iter().any(|z| b[0] < z[2] && b[2] > z[0] && b[1] < z[3] && b[3] > z[1])
+    hit_zone(b, zones).is_some()
+}
+/// A primeira zona que toca a caixa `b`.
+fn hit_zone(b: Rect, zones: &[Rect]) -> Option<usize> {
+    zones.iter().position(|z| b[0] < z[2] && b[2] > z[0] && b[1] < z[3] && b[3] > z[1])
+}
+
+/// Opcións e resultados de limpar unha páxina.
+#[derive(Default)]
+pub(crate) struct CleanOpts {
+    /// Deixar as anotacións que tocan as zonas (editar texto: as ligazóns seguen sendo ligazóns).
+    pub keep_annots: bool,
+    /// As caixas das letras que se quitaron (espazo da páxina sen xirar), coa zona que as tocou.
+    pub glyphs: Vec<(usize, Rect)>,
+    /// As zonas que tocan unha imaxe.
+    pub images: Vec<usize>,
 }
 
 // ------------------------------------------------------------------ xeometría da páxina
@@ -79,21 +94,54 @@ fn geometry(doc: &Document, page: ObjectId) -> Geo {
     Geo { x0: b[0], y0: b[1], w: b[2] - b[0], h: b[3] - b[1], rotate: if rotate % 90 == 0 { rotate } else { 0 } }
 }
 
+/// Pasa un punto da páxina vista (en puntos desde arriba á esquerda, `du` e `dv`) ao espazo da páxina sen xirar.
+fn user_point(g: &Geo, du: f32, dv: f32) -> (f32, f32) {
+    let (a, b) = match g.rotate {
+        90 => (dv, du),
+        180 => (g.w - du, dv),
+        270 => (g.w - dv, g.h - du),
+        _ => (du, g.h - dv),
+    };
+    (g.x0 + a, g.y0 + b)
+}
+
+/// Un punto da páxina vista (en % desde arriba á esquerda) no espazo da páxina sen xirar, e os graos (en sentido contrario
+/// ao reloxo) que hai que xirar un texto para que se lea dereito na páxina vista.
+pub(crate) fn view_point(doc: &Document, page: ObjectId, px: f32, py: f32) -> (f32, f32, f32) {
+    let g = geometry(doc, page);
+    let (wd, hd) = if g.rotate % 180 == 0 { (g.w, g.h) } else { (g.h, g.w) };
+    let (x, y) = user_point(&g, px / 100.0 * wd, py / 100.0 * hd);
+    (x, y, g.rotate as f32)
+}
+
+/// Unha caixa do espazo da páxina sen xirar, en % da páxina vista (x, y, ancho, alto desde arriba á esquerda).
+pub(crate) fn view_rect_pct(doc: &Document, page: ObjectId, r: Rect) -> [f32; 4] {
+    let g = geometry(doc, page);
+    let (wd, hd) = if g.rotate % 180 == 0 { (g.w, g.h) } else { (g.h, g.w) };
+    let seen = |x: f32, y: f32| {
+        let (a, b) = (x - g.x0, y - g.y0);
+        match g.rotate {
+            90 => (b, a),
+            180 => (g.w - a, b),
+            270 => (g.h - b, g.w - a),
+            _ => (a, g.h - b),
+        }
+    };
+    let q = aabb(&[seen(r[0], r[1]), seen(r[2], r[1]), seen(r[0], r[3]), seen(r[2], r[3])]);
+    [q[0] / wd * 100.0, q[1] / hd * 100.0, (q[2] - q[0]) / wd * 100.0, (q[3] - q[1]) / hd * 100.0]
+}
+
+/// Tamaño da páxina vista, en puntos.
+pub(crate) fn view_size(doc: &Document, page: ObjectId) -> (f32, f32) {
+    let g = geometry(doc, page);
+    if g.rotate % 180 == 0 { (g.w, g.h) } else { (g.h, g.w) }
+}
+
 /// As zonas (en % da páxina vista) pasadas ao espazo da páxina sen xirar, onde está o contido.
 pub(crate) fn zone_rects(doc: &Document, page: ObjectId, zones: &[&Zone]) -> Vec<Rect> {
     let g = geometry(doc, page);
     let (wd, hd) = if g.rotate % 180 == 0 { (g.w, g.h) } else { (g.h, g.w) };
-    let to_user = |px: f32, py: f32| {
-        let du = px / 100.0 * wd;
-        let dv = py / 100.0 * hd;
-        let (a, b) = match g.rotate {
-            90 => (dv, du),
-            180 => (g.w - du, dv),
-            270 => (g.w - dv, g.h - du),
-            _ => (du, g.h - dv),
-        };
-        (g.x0 + a, g.y0 + b)
-    };
+    let to_user = |px: f32, py: f32| user_point(&g, px / 100.0 * wd, py / 100.0 * hd);
     zones
         .iter()
         .map(|z| {
@@ -109,6 +157,8 @@ pub(crate) fn zone_rects(doc: &Document, page: ObjectId, zones: &[&Zone]) -> Vec
 enum Widths {
     Simple { first: i64, list: Vec<f32>, missing: f32 },
     Fixed(f32),
+    /// Unha das doce letras estándar sen anchos no PDF, con codificación WinAnsi: valen as medidas AFM de sempre.
+    Std(&'static [u16; 224]),
     Cid { dw: f32, w: HashMap<u32, f32> },
 }
 struct FontInfo {
@@ -122,6 +172,7 @@ impl FontInfo {
     fn width(&self, code: u32) -> f32 {
         match &self.widths {
             Widths::Fixed(w) => *w,
+            Widths::Std(t) => code.checked_sub(32).and_then(|i| t.get(i as usize)).copied().unwrap_or(0) as f32 / 1000.0,
             Widths::Simple { first, list, missing } => {
                 let i = code as i64 - first;
                 let w = if i >= 0 { list.get(i as usize).copied().unwrap_or(0.0) } else { 0.0 };
@@ -202,8 +253,16 @@ fn load_font(doc: &Document, d: &Dictionary) -> std::result::Result<FontInfo, St
                         Some(Object::Name(n)) => String::from_utf8_lossy(n).to_lowercase(),
                         _ => String::new(),
                     };
+                    let std = crate::standard_widths::STANDARD_WIDTHS.iter().find(|(n, _)| n.eq_ignore_ascii_case(&base)).map(|(_, t)| t);
+                    let win_ansi = match d.get(b"Encoding").ok().map(|o| deref(doc, o)) {
+                        Some(Object::Name(n)) => n == b"WinAnsiEncoding",
+                        Some(Object::Dictionary(e)) => !e.has(b"Differences") && matches!(e.get(b"BaseEncoding").ok().map(|o| deref(doc, o)), Some(Object::Name(n)) if n == b"WinAnsiEncoding"),
+                        _ => false,
+                    };
                     if base.contains("courier") {
                         Widths::Fixed(0.6)
+                    } else if let (Some(t), true) = (std, win_ansi) {
+                        Widths::Std(t)
                     } else {
                         return Err("tipografía sen anchos".into());
                     }
@@ -244,6 +303,11 @@ fn hex(b: &[u8]) -> Object {
 
 // ------------------------------------------------------------------ imaxes
 
+/// Cor (0..=255 por canal) coa que se enche unha zona; `None` = deixar o que hai debaixo (só se quita o texto).
+pub(crate) type Fill = Option<[f32; 3]>;
+/// O negro de tapar.
+pub(crate) const BLACK: Fill = Some([0.0, 0.0, 0.0]);
+
 /// Cantos canais ten un espazo de cor que se sabe ler (1 gris, 3 RGB).
 fn channels(doc: &Document, cs: Option<&Object>) -> Option<usize> {
     match deref(doc, cs?) {
@@ -270,7 +334,7 @@ fn channels(doc: &Document, cs: Option<&Object>) -> Option<usize> {
 }
 
 /// Copia unha imaxe co negro pintado onde a tocan as zonas. Devolve o obxecto novo (o orixinal non se toca: pode usarse noutras páxinas).
-fn paint_image(doc: &mut Document, id: ObjectId, ctm: &M, zones: &[Rect]) -> std::result::Result<ObjectId, String> {
+fn paint_image(doc: &mut Document, id: ObjectId, ctm: &M, zones: &[Rect], fills: &[Fill]) -> std::result::Result<ObjectId, String> {
     let st = doc.get_object(id).and_then(Object::as_stream).map_err(|_| "imaxe ilexible")?.clone();
     let d = &st.dict;
     let int = |k: &[u8]| d.get(k).ok().map(|o| num(deref(doc, o)) as i64);
@@ -330,9 +394,17 @@ fn paint_image(doc: &mut Document, id: ObjectId, ctm: &M, zones: &[Rect]) -> std
         for i in i0..i1 {
             let u = (i as f32 + 0.5) / w as f32;
             let (x, y) = apply(ctm, u, v);
-            if zones.iter().any(|z| x >= z[0] && x <= z[2] && y >= z[1] && y <= z[3]) {
+            if let Some(k) = zones.iter().position(|z| x >= z[0] && x <= z[2] && y >= z[1] && y <= z[3]) {
                 let at = (j * w + i) * n;
-                px[at..at + n].fill(0);
+                let c = fills[k].ok_or("imaxe debaixo da zona sen fondo")?;
+                if n == 1 {
+                    // Gris: a luminosidade da cor.
+                    px[at] = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]).round().clamp(0.0, 255.0) as u8;
+                } else {
+                    for (k, v) in c.iter().enumerate() {
+                        px[at + k] = v.round().clamp(0.0, 255.0) as u8;
+                    }
+                }
             }
         }
     }
@@ -366,7 +438,9 @@ fn paint_image(doc: &mut Document, id: ObjectId, ctm: &M, zones: &[Rect]) -> std
 
 /// Tapa as zonas dunha páxina (`rects`, no espazo da páxina sen xirar). Devolve as anotacións que se quitaron.
 /// Se a páxina leva algo que non se pode tratar con certeza, devolve o motivo e non deixa a páxina a medio cambiar.
-pub(crate) fn clean_page(doc: &mut Document, page: ObjectId, rects: &[Rect]) -> std::result::Result<Vec<ObjectId>, String> {
+/// `fills` leva unha cor por zona (o negro en tapar).
+pub(crate) fn clean_page(doc: &mut Document, page: ObjectId, rects: &[Rect], fills: &[Fill], opts: &mut CleanOpts) -> std::result::Result<Vec<ObjectId>, String> {
+    debug_assert_eq!(rects.len(), fills.len());
     // Contido: todos os fluxos da páxina, xa sen filtros.
     let mut data = Vec::new();
     for id in doc.get_page_contents(page) {
@@ -500,7 +574,8 @@ pub(crate) fn clean_page(doc: &mut Document, page: ObjectId, rects: &[Rect]) -> 
                                 let trm = mul(&[sx, 0.0, 0.0, gs.fs, 0.0, gs.rise], &mul(&tm, &gs.ctm));
                                 let b = aabb(&[apply(&trm, 0.0, font.desc), apply(&trm, w, font.desc), apply(&trm, w, font.asc), apply(&trm, 0.0, font.asc)]);
                                 let tx = (w * gs.fs + gs.tc + if !font.two_byte && code == 32 { gs.tw } else { 0.0 }) * gs.th;
-                                if hits(b, rects) {
+                                if let Some(zi) = hit_zone(b, rects) {
+                                    opts.glyphs.push((zi, b));
                                     if sx.abs() < 1e-6 {
                                         return Err("texto sen tamaño".into());
                                     }
@@ -566,8 +641,9 @@ pub(crate) fn clean_page(doc: &mut Document, page: ObjectId, rects: &[Rect]) -> 
                 match info {
                     Some((sub, _, _)) if sub == b"Image" => {
                         let unit = aabb(&[apply(&gs.ctm, 0.0, 0.0), apply(&gs.ctm, 1.0, 0.0), apply(&gs.ctm, 0.0, 1.0), apply(&gs.ctm, 1.0, 1.0)]);
-                        if hits(unit, rects) {
-                            let new_id = paint_image(doc, tid, &gs.ctm, rects)?;
+                        if let Some(zi) = hit_zone(unit, rects) {
+                            opts.images.push(zi);
+                            let new_id = paint_image(doc, tid, &gs.ctm, rects, fills)?;
                             made += 1;
                             let new_name = format!("TrasnoR{made}").into_bytes();
                             xobj.set(new_name.clone(), Object::Reference(new_id));
@@ -617,11 +693,12 @@ pub(crate) fn clean_page(doc: &mut Document, page: ObjectId, rects: &[Rect]) -> 
     }
     out.push(Operation::new("Q", vec![]));
     out.push(Operation::new("q", vec![]));
-    out.push(Operation::new("g", vec![0.into()]));
-    for z in rects {
+    for (z, f) in rects.iter().zip(fills) {
+        let Some(c) = f else { continue };
+        out.push(Operation::new("rg", vec![(c[0] / 255.0).into(), (c[1] / 255.0).into(), (c[2] / 255.0).into()]));
         out.push(Operation::new("re", vec![z[0].into(), z[1].into(), (z[2] - z[0]).into(), (z[3] - z[1]).into()]));
+        out.push(Operation::new("f", vec![]));
     }
-    out.push(Operation::new("f", vec![]));
     out.push(Operation::new("Q", vec![]));
     let bytes = Content { operations: out }.encode().map_err(|_| "non puiden escribir o contido")?;
 
@@ -633,7 +710,7 @@ pub(crate) fn clean_page(doc: &mut Document, page: ObjectId, rects: &[Rect]) -> 
             Object::Reference(id) => doc.get_dictionary(*id).ok().and_then(|d| rect_of(doc, d)).map(|r| hits(r, rects)).unwrap_or(false),
             _ => false,
         };
-        match (&a, touches) {
+        match (&a, touches && !opts.keep_annots) {
             (Object::Reference(id), true) => removed.push(*id),
             _ => kept.push(a),
         }

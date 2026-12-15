@@ -86,7 +86,7 @@
   </section>
 
   <section>
-    <h3>{$t("Onde se gardan os resultados")}<InfoTip text={modeV === "ask" ? $t("Cada exportación pregunta onde gardar.") : $t("Gárdase sen preguntar e nunca se pisa un ficheiro existente: engádese un número ao nome. Os orixinais non se tocan.")} /></h3>
+    <h3>{$t("Onde se gardan os resultados")}<InfoTip text={modeV === "ask" ? $t("Cada exportación pregunta onde gardar.") : $t("Gárdase sen preguntar; se o ficheiro xa existe, engádese un número ao nome.")} /></h3>
     <Segmented
       options={[
         { value: "ask", label: $t("Preguntar cada vez") },

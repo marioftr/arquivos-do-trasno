@@ -30,6 +30,7 @@
   import PdfMetaSection from "./tools/PdfMetaSection.svelte";
   import BookMetaSection from "./tools/BookMetaSection.svelte";
   import BookImagesSection from "./tools/BookImagesSection.svelte";
+  import SvgSection from "./tools/SvgSection.svelte";
   import BookCompressSection from "./tools/BookCompressSection.svelte";
   import StitchSection from "./tools/StitchSection.svelte";
   import SliceSection from "./tools/SliceSection.svelte";
@@ -65,7 +66,7 @@
   $: selKey = selection.map((f) => f.path).join("|");
 
   /** Cada tipo de ficheiro (ou lote) ten as súas pestañas: unha tarefa por pestana. */
-  function tabsFor(cat: Category | null, many: boolean, pdf: boolean, ext: string, tt: (k: string) => string): { id: string; label: string; icon?: string }[] {
+  function tabsFor(cat: Category | null, many: boolean, pdf: boolean, ext: string, chapters: number, tt: (k: string) => string): { id: string; label: string; icon?: string }[] {
     const tab = (id: string, label: string, icon?: string) => ({ id, label: tt(label), icon });
     // Os contedores Matroska teñen a súa propia pestana de pistas (MKVToolNix).
     const mkvTab = () => (["mkv", "mka", "webm"].includes(ext) ? [tab("mkv", "Pistas")] : []);
@@ -85,7 +86,7 @@
       case "video":
         return [tab("convert", "Converter"), tab("edit", "Editar"), tab("sound", "Son"), ...(ext === "gif" ? [] : [tab("restore", "Restaurar"), tab("transcribe", "Transcribir")]), tab("subtitles", "Subtítulos"), ...mkvTab(), tab("extract", "Extraer"), tab("flow", "Fluxo"), tab("info", "Información")];
       case "audio":
-        return [tab("convert", "Converter"), tab("edit", "Editar"), tab("sound", "Son"), tab("transcribe", "Transcribir"), tab("tags", "Etiquetas"), ...mkvTab(), tab("info", "Información")];
+        return [tab("convert", "Converter"), tab("edit", "Editar"), tab("sound", "Son"), tab("transcribe", "Transcribir"), ...mkvTab(), ...(chapters > 0 ? [tab("chapters", "Capítulos")] : []), tab("tags", "Etiquetas"), tab("info", "Información")];
       case "documento":
         return pdf
           ? [
@@ -93,6 +94,7 @@
               tab("pages", "Páxinas"),
               tab("shape", "Transformar", "crop"),
               tab("complete", "Completar"),
+              tab("textedit", "Editar texto"),
               tab("marks", "Marcas"),
               tab("optimize", "Comprimir e reparar"),
               tab("security", "Seguridade"),
@@ -101,11 +103,13 @@
               tab("info", "Información"),
             ]
           : ext === "epub"
-            ? [tab("convert", "Converter"), tab("bookmeta", "Metadatos"), tab("bookimg", "Extraer"), tab("bookcompress", "Comprimir"), tab("info", "Información")]
+            ? [tab("convert", "Converter"), tab("bookcompress", "Comprimir"), tab("bookimg", "Extraer"), tab("bookmeta", "Metadatos"), tab("info", "Información")]
           : BOOK_EXTS.includes(ext)
             ? [tab("convert", "Converter"), tab("bookimg", "Extraer"), tab("info", "Información")]
           : COMIC_EXTS.includes(ext)
-            ? [tab("convert", "Converter"), tab("bookimg", "Extraer"), tab("bookcompress", "Comprimir"), tab("info", "Información")]
+            ? [tab("convert", "Converter"), tab("bookcompress", "Comprimir"), tab("bookimg", "Extraer"), tab("info", "Información")]
+          : ext === "svg"
+            ? [tab("convert", "Converter"), tab("info", "Información")]
           : SUBTITLE_EXTS.includes(first?.ext ?? "")
             ? [tab("convert", "Converter"), tab("edit", "Resincronizar"), tab("info", "Información")]
             : PLAIN_TEXT.includes(first?.ext ?? "") || OFFICE_EXTS.includes(first?.ext ?? "")
@@ -118,7 +122,7 @@
     }
   }
 
-  $: tabs = tabsFor(category, multi, isPdf, first?.ext ?? "", $t);
+  $: tabs = tabsFor(category, multi, isPdf, first?.ext ?? "", first?.chapters ?? 0, $t);
   let current = "convert";
   let lastTab = "";
   $: if (current && current !== lastTab) {
@@ -252,6 +256,10 @@
           <Lazy loader={() => import("./tools/PdfOutlineSection.svelte")} file={first} />
         {:else if current === "complete" && mode === "attach" && first && isPdf}
           <Lazy loader={() => import("./tools/PdfAttachSection.svelte")} file={first} />
+        {:else if current === "textedit" && first && isPdf}
+          <Lazy loader={() => import("./tools/PdfEditSection.svelte")} file={first} />
+        {:else if current === "convert" && first && first.ext === "svg"}
+          <SvgSection file={first} />
         {:else if current === "convert" && category === "video" && mode === "mp4"}
           <CompressSection {selection} category="video" />
         {:else if current === "convert"}
@@ -288,6 +296,8 @@
           <BookImagesSection file={first} mode={mode === "images" ? "images" : "cover"} />
         {:else if current === "bookcompress" && first}
           <BookCompressSection file={first} />
+        {:else if current === "chapters" && first && category === "audio"}
+          <Lazy loader={() => import("./tools/ChaptersSection.svelte")} file={first} />
         {:else if current === "tags" && first && category === "audio"}
           <TagsSection file={first} />
         {:else if current === "sound" && mode === "silence" && first}

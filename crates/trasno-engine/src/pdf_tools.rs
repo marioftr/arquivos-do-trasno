@@ -59,7 +59,7 @@ fn select_pages(doc: &Document, pages: &Option<Vec<u32>>) -> Result<Vec<(u32, Ob
     }
 }
 
-fn parse_color(hex: &str) -> (f32, f32, f32) {
+pub(crate) fn parse_color(hex: &str) -> (f32, f32, f32) {
     let h = hex.trim_start_matches('#');
     if h.len() == 6 {
         if let Ok(v) = u32::from_str_radix(h, 16) {
@@ -70,14 +70,14 @@ fn parse_color(hex: &str) -> (f32, f32, f32) {
 }
 
 /// Obxectos compartidos por todas as sobreposicións dun documento.
-struct Ctx {
-    font: ObjectId,
+pub(crate) struct Ctx {
+    pub(crate) font: ObjectId,
     q: ObjectId,
     qq: ObjectId,
     /// Nome do recurso da letra dentro da páxina («FTrasno», «FTrasno1»...).
-    name: String,
+    pub(crate) name: String,
     /// Se a letra se incrustou, as súas medidas para centrar e colocar o texto con precisión.
-    embedded: Option<crate::fonts::Embedded>,
+    pub(crate) embedded: Option<crate::fonts::Embedded>,
 }
 
 /// As doce fontes estándar do PDF (non se incrustan: todos os lectores as traen).
@@ -97,7 +97,7 @@ impl Ctx {
     }
 
     /// Letra estándar do PDF («Helvetica»...) ou unha do sistema (`file:C:\...\arial.ttf`), que se incrusta.
-    fn named(doc: &mut Document, font_name: &Option<String>, name: String) -> Result<Self> {
+    pub(crate) fn named(doc: &mut Document, font_name: &Option<String>, name: String) -> Result<Self> {
         let q = doc.add_object(Stream::new(dictionary! {}, b"q".to_vec()));
         let qq = doc.add_object(Stream::new(dictionary! {}, b"Q".to_vec()));
         if let Some(path) = font_name.as_deref().and_then(|f| f.strip_prefix("file:")) {
@@ -238,7 +238,7 @@ fn latin1_bytes(s: &str) -> Vec<u8> {
     s.chars().map(|c| if (c as u32) < 256 { c as u32 as u8 } else { b'?' }).collect()
 }
 
-fn overlay_latin1(doc: &mut Document, ctx: &Ctx, page: ObjectId, content: String, alpha: Option<f32>, image: Option<ObjectId>) -> Result<()> {
+pub(crate) fn overlay_latin1(doc: &mut Document, ctx: &Ctx, page: ObjectId, content: String, alpha: Option<f32>, image: Option<ObjectId>) -> Result<()> {
     add_overlay(doc, ctx, page, String::new(), alpha, image)?;
     // add_overlay deixou un fluxo baleiro como último elemento: énchese con bytes Latin-1.
     let id = {

@@ -18,12 +18,15 @@ const OPF = `<?xml version="1.0" encoding="utf-8"?>
     <item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/>
     <item id="c2" href="c2.xhtml" media-type="application/xhtml+xml"/>
     <item id="cover" href="cover.png" media-type="image/png" properties="cover-image"/>
+    <item id="fig1" href="fig1.png" media-type="image/png"/>
   </manifest>
   <spine><itemref idref="c1"/><itemref idref="c2"/></spine>
 </package>`;
 const page = (t, body) => `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>${t}</title></head><body>${body}</body></html>`;
 const NAV = page("Índice", `<nav xmlns:epub="http://www.idpf.org/2007/ops" epub:type="toc"><ol><li><a href="c1.xhtml">A noite</a></li><li><a href="c2.xhtml">O día</a></li></ol></nav>`);
-const C1 = page("c1", `<h1>A noite</h1><p>Era unha noite <em>moi</em> escura.</p><p>O trasno agardaba.</p>`);
+// Co enchemento, o primeiro capítulo ocupa varias páxinas no visor.
+const FILL = Array.from({ length: 80 }, (_, i) => `<p>Parágrafo de enchemento ${i + 1}: o trasno escribe unha liña máis para que o capítulo ocupe varias páxinas.</p>`).join("");
+const C1 = page("c1", `<h1>A noite</h1><p>Era unha noite <em>moi</em> escura.</p><p>O trasno agardaba.</p>${FILL}`);
 const C2 = page("c2", `<h1>O día</h1><p>Chegou o <strong>sol</strong>.</p>`);
 
 const field = (app, label) => app.ev(`document.querySelector('.stack input[aria-label=${JSON.stringify(label)}]')?.value ?? null`);
@@ -34,7 +37,7 @@ const tabNames = (app) => app.ev(`[...document.querySelectorAll('[role=tab] .sr'
 const listed = (app, re) => fs.readdirSync(app.media).filter((f) => re.test(f)).sort();
 
 export default {
-  about: "Libros e cómics: EPUB (visor, datos, metadatos, Markdown, portada, comprimir) e CBZ (visor, PDF)",
+  about: "Libros e cómics: EPUB (visor continuo e por páxinas, datos, metadatos, Markdown, imaxes elixidas, comprimir) e CBZ (visor, páxinas elixidas, PDF)",
   async run(app, c) {
     const cover = await app.textImage("portada-proba.png", ["Portada"]);
     const epub = path.join(app.media, "libro.epub");
@@ -46,6 +49,7 @@ export default {
       ["OEBPS/c1.xhtml", C1],
       ["OEBPS/c2.xhtml", C2],
       ["OEBPS/cover.png", fs.readFileSync(cover)],
+      ["OEBPS/fig1.png", fs.readFileSync(await app.textImage("figura-proba.png", ["Figura"]))],
     ]);
     const cbz = path.join(app.media, "tebeo.cbz");
     const pages = [];
@@ -60,13 +64,56 @@ export default {
     c.ok(title === "Libro de proba", "o visor amosa o título do libro", String(title));
     const text = await app.ev(`document.querySelector('.book article')?.innerText`);
     c.ok(/A noite/.test(text) && /moi escura/.test(text), "e o texto do primeiro capítulo", text);
-    const chapters = await app.ev(`[...document.querySelectorAll('.book select option')].map(o=>o.textContent.trim())`);
+    const chapters = await app.ev(`[...document.querySelectorAll('.book .bar select:not(.font) option')].map(o=>o.textContent.trim())`);
     c.ok(chapters.length === 2 && /A noite/.test(chapters[0]) && /O día/.test(chapters[1]), "o selector leva os capítulos do índice", chapters.join(" | "));
-    await app.ev(`(()=>{const s=document.querySelector('.book select'); s.value='1'; s.dispatchEvent(new Event('change',{bubbles:true}))})()`);
-    await app.waitFor(`/Chegou o sol/.test(document.querySelector('.book article')?.innerText||'')`, "o segundo capítulo", 10000);
-    c.ok(true, "cambiar de capítulo amosa o seguinte");
+    const pickChapter = (i) => app.ev(`(()=>{const s=document.querySelector('.book .bar select:not(.font)'); s.value='${i}'; s.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+    const key = (k) => app.ev(`window.dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(k)},bubbles:true}))`);
+    const pct = () => app.ev(`document.querySelector('.book .pct')?.textContent.trim()`);
+    const pageNo = () => app.ev(`document.querySelector('.book .pgbox input')?.value`);
+    const pageCount = () => app.ev(`Number((document.querySelector('.book .pgbox .muted')?.textContent||'').replace(/\\D/g,''))||0`);
+    c.ok((await app.ev(`document.querySelectorAll('.book article').length`)) === 1, "no modo continuo só se carga o capítulo aberto ata que se chega ao final");
+    await app.ev(`(()=>{const b=document.querySelector('.book .page'); b.scrollTop=b.scrollHeight})()`);
+    await app.waitFor(`document.querySelectorAll('.book article').length>=2`, "o segundo capítulo cargado ao chegar ao final", 15000);
+    c.ok(true, "ao chegar ao final do capítulo cárgase o seguinte, sen cortes");
+    await pickChapter(1);
+    await app.waitFor(`document.querySelector('.book .bar select:not(.font)').value==='1' && [...document.querySelectorAll('.book article')].some(a=>/Chegou o sol/.test(a.innerText))`, "o segundo capítulo", 10000);
+    c.ok(true, "cambiar de capítulo leva ao seguinte");
+
+    // ---- Visor: tamaño do texto
+    c.ok((await pct()) === "100 %", "o texto empeza ao 100 %");
+    await key("+");
+    await app.waitFor(`document.querySelector('.book .pct')?.textContent.trim()==='110 %'`, "o 110 %", 5000);
+    const fs110 = await app.ev(`getComputedStyle(document.querySelector('.book article')).fontSize`);
+    await key("0");
+    await app.waitFor(`document.querySelector('.book .pct')?.textContent.trim()==='100 %'`, "o 100 %", 5000);
+    const fs100 = await app.ev(`getComputedStyle(document.querySelector('.book article')).fontSize`);
+    c.ok(parseFloat(fs110) > parseFloat(fs100), "«+» agranda a letra e «0» volve ao 100 %", `${fs110} > ${fs100}`);
+
+    // ---- Visor: modo páxinas
+    await app.ev(`[...document.querySelectorAll('.book .foot button')].find(b=>b.textContent.trim()==='Páxinas').click()`);
+    await app.waitFor(`!!document.querySelector('.book .page.paged') && !!document.querySelector('.book .pgbox')`, "o modo páxinas", 10000);
+    await pickChapter(0);
+    await app.waitFor(`document.querySelector('.book .bar select:not(.font)').value==='0'`, "o primeiro capítulo", 10000);
+    await app.waitFor(`Number((document.querySelector('.book .pgbox .muted')?.textContent||'').replace(/\\D/g,''))>1`, "varias páxinas", 10000);
+    const total = await pageCount();
+    c.ok(total > 1 && (await pageNo()) === "1", "o capítulo reparte en varias páxinas e empeza na 1", `${await pageNo()} / ${total}`);
+    await key("ArrowRight");
+    await app.waitFor(`document.querySelector('.book .pgbox input')?.value==='2'`, "a páxina 2", 5000);
+    c.ok((await app.ev(`document.querySelector('.book .page').scrollLeft`)) > 0, "a frecha dereita pasa de páxina");
+    await app.ev(`document.querySelector('.book .edge.left').click()`);
+    await app.waitFor(`document.querySelector('.book .pgbox input')?.value==='1'`, "volver á páxina 1", 5000);
+    c.ok(true, "a beira esquerda volve á páxina anterior");
+    for (let i = 0; i < total + 1 && (await app.ev(`document.querySelector('.book .bar select:not(.font)').value`)) === "0"; i++) await key("ArrowRight");
+    await app.waitFor(`document.querySelector('.book .bar select:not(.font)').value==='1'`, "o capítulo seguinte ao pasar a última páxina", 10000);
+    c.ok(true, "ao rematar o capítulo pasa ao seguinte");
+    await key("ArrowLeft");
+    await app.waitFor(`document.querySelector('.book .bar select:not(.font)').value==='0'`, "o capítulo anterior", 10000);
+    await app.waitFor(`document.querySelector('.book .pgbox input')?.value==='${total}'`, "a última páxina do capítulo anterior", 10000);
+    c.ok(true, "ao volver atrás cae na última páxina do capítulo anterior");
+    await app.ev(`[...document.querySelectorAll('.book .foot button')].find(b=>b.textContent.trim()==='Continuo').click()`);
+    await app.waitFor(`!document.querySelector('.book .page.paged')`, "o modo continuo", 10000);
     const tabs = await tabNames(app);
-    c.ok(["Converter", "Metadatos", "Extraer", "Comprimir", "Información"].every((x) => tabs.includes(x)), "o EPUB ten as pestanas Converter, Metadatos, Extraer, Comprimir e Información", tabs.join(","));
+    c.ok(tabs.join(",") === "Converter,Comprimir,Extraer,Metadatos,Información", "o EPUB ten as pestanas en orde, con Metadatos antes de Información", tabs.join(","));
 
     // ---- Información
     await app.click("Información");
@@ -99,10 +146,29 @@ export default {
 
     // ---- Extraer a portada
     await app.click("Extraer");
+    await app.waitFor(`!!document.querySelector('.stack img.cover')`, "a miniatura da portada", 20000);
+    c.ok(true, "no modo «Portada» vese a miniatura da portada");
     await app.click("Sacar a portada");
     const t2 = Date.now();
     while (!listed(app, /^portada\.png$/).length && Date.now() - t2 < 30000) await app.sleep(500);
     c.ok(listed(app, /^portada\.png$/).length === 1, "saca a portada a un PNG");
+
+    // ---- Extraer só as imaxes elixidas
+    await app.click("Imaxes");
+    await app.waitFor(`document.querySelectorAll('.stack .tile').length===2`, "a lista de imaxes do libro", 20000);
+    const labels = await app.ev(`[...document.querySelectorAll('.stack .tile .num')].map(x=>x.textContent.trim())`);
+    c.ok(labels[0] === "Portada" && labels[1] === "fig1.png", "a lista leva a portada primeiro e o resto despois", labels.join(" | "));
+    c.ok(await app.ev(`[...document.querySelectorAll('.stack .tile')].every(t=>t.getAttribute('aria-pressed')==='true')`), "todas veñen elixidas");
+    await app.waitFor(`[...document.querySelectorAll('.stack .tile img')].length===2`, "as miniaturas", 20000);
+    c.ok(true, "cada imaxe leva a súa miniatura");
+    await app.ev(`document.querySelector('.stack .tile').click()`);
+    await app.waitFor(`/Sacar 1 imaxe$/.test([...document.querySelectorAll('.stack .btn.primary')].map(b=>b.textContent.trim()).join('|'))`, "o botón co número elixido", 5000);
+    c.ok(true, "o botón di cantas se sacan («Sacar 1 imaxe»)");
+    await app.click("Sacar 1 imaxe");
+    const t2b = Date.now();
+    const imgDir = () => (fs.existsSync(path.join(app.media, "libro-imaxes")) ? fs.readdirSync(path.join(app.media, "libro-imaxes")) : []);
+    while (!imgDir().length && Date.now() - t2b < 30000) await app.sleep(500);
+    c.ok(imgDir().join() === "fig1.png", "só se garda a imaxe elixida, sen a portada", imgDir().join());
 
     // ---- Comprimir
     await app.click("Comprimir");
@@ -119,7 +185,16 @@ export default {
     await app.waitFor(`document.querySelector('.comic .n')?.textContent==='2 / 3'`, "a páxina 2", 10000);
     c.ok(true, "a frecha dereita pasa de páxina");
     const ctabs = await tabNames(app);
-    c.ok(["Converter", "Extraer", "Comprimir", "Información"].every((x) => ctabs.includes(x)), "o CBZ ten Converter, Extraer, Comprimir e Información", ctabs.join(","));
+    c.ok(ctabs.join(",") === "Converter,Comprimir,Extraer,Información", "o CBZ ten as pestanas en orde: Converter, Comprimir, Extraer e Información", ctabs.join(","));
+    await app.click("Extraer");
+    await app.waitFor(`document.querySelectorAll('.stack .tile').length===3`, "a lista de páxinas do cómic", 20000);
+    await app.ev(`document.querySelector('.stack .tile').click()`);
+    await app.waitFor(`/Sacar 2 páxinas$/.test([...document.querySelectorAll('.stack .btn.primary')].map(b=>b.textContent.trim()).join('|'))`, "«Sacar 2 páxinas»", 5000);
+    await app.click("Sacar 2 páxinas");
+    const t5 = Date.now();
+    const pagDir = () => (fs.existsSync(path.join(app.media, "tebeo-paxinas")) ? fs.readdirSync(path.join(app.media, "tebeo-paxinas")).sort() : []);
+    while (pagDir().length < 2 && Date.now() - t5 < 30000) await app.sleep(500);
+    c.ok(pagDir().join() === "0002.png,0003.png", "o cómic saca só as páxinas elixidas, co seu número", pagDir().join());
     await app.click("Información");
     await app.waitFor(`/Páxinas/.test(document.querySelector('.stack')?.innerText||'')`, "a información do cómic", 20000);
     const cinfo = await app.panel();

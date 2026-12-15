@@ -19,6 +19,8 @@ export interface Item {
   y: number;
   w: number;
   size: number;
+  /** Identificador interno de pdf.js da letra (para saber o seu nome). */
+  font?: string;
 }
 export interface Line {
   y: number;
@@ -86,7 +88,7 @@ export async function readPages(doc: pdfjs.PDFDocumentProxy, pages: number[], on
       if (Math.abs(m[1]) > Math.abs(m[0]) * 0.2) continue;
       const size = Math.hypot(m[2], m[3]);
       if (!(size > 0)) continue;
-      items.push({ str: it.str, x: m[4], y: m[5], w: it.width * vp.scale, size });
+      items.push({ str: it.str, x: m[4], y: m[5], w: it.width * vp.scale, size, font: it.fontName });
     }
     out.push({ page: n, width: vp.width, height: vp.height, lines: buildLines(items) });
     page.cleanup();
@@ -104,14 +106,15 @@ export interface Table {
   box: { x0: number; y0: number; x1: number; y1: number };
 }
 
-interface Cell {
+export interface Cell {
   x0: number;
   x1: number;
   text: string;
+  items: Item[];
 }
 
 /** Parte unha liña en celas onde hai ocos grandes entre fragmentos. */
-function cellsOf(line: Line): Cell[] {
+export function cellsOf(line: Line): Cell[] {
   const cells: Cell[] = [];
   const gap = Math.max(line.size * 0.9, 6);
   for (const it of line.items) {
@@ -119,8 +122,9 @@ function cellsOf(line: Line): Cell[] {
     if (last && it.x - last.x1 < gap) {
       last.text += (it.x - last.x1 > it.size * 0.18 && !last.text.endsWith(" ") ? " " : "") + it.str;
       last.x1 = it.x + it.w;
+      last.items.push(it);
     } else {
-      cells.push({ x0: it.x, x1: it.x + it.w, text: it.str });
+      cells.push({ x0: it.x, x1: it.x + it.w, text: it.str, items: [it] });
     }
   }
   return cells.map((c) => ({ ...c, text: c.text.trim() })).filter((c) => c.text);

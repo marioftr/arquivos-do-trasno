@@ -8,7 +8,7 @@
   import Icon from "../Icon.svelte";
   import { actionFor } from "../../keymap";
   import { get } from "svelte/store";
-  import { pdfOverlay, pdfJump, type FileEntry, type PdfOverlay, type RedactBox } from "../../files";
+  import { pdfOverlay, pdfJump, type EditPreview, type FileEntry, type PdfOverlay, type RedactBox } from "../../files";
   import { fontCss, type FontSpec } from "../../fonts";
   import { t } from "../../i18n";
   import ZoomRuler from "../ui/ZoomRuler.svelte";
@@ -742,6 +742,7 @@
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
       if (cur.x !== start.x || cur.y !== start.y || cur.w !== start.w || cur.h !== start.h) rd.onChange(b.id, { x: (cur.x / r.width) * 100, y: (cur.y / r.height) * 100, w: (cur.w / r.width) * 100, h: (cur.h / r.height) * 100 });
+      else rd.onSelect?.(b.id);
     };
     window.addEventListener("pointermove", mv);
     window.addEventListener("pointerup", end);
@@ -776,10 +777,36 @@
       el.remove();
       const b = box(e);
       if (b.w >= 6 && b.h >= 6) rd.onAdd(p.n, (b.l / r.width) * 100, (b.t / r.height) * 100, (b.w / r.width) * 100, (b.h / r.height) * 100);
+      else if (b.w < 4 && b.h < 4) rd.onPick?.(p.n, (x0 / r.width) * 100, (y0 / r.height) * 100);
     };
     window.addEventListener("pointermove", mv);
     window.addEventListener("pointerup", end);
     window.addEventListener("pointercancel", end);
+  }
+
+  /** O texto novo dunha edición e o que desaparece do ficheiro, tal como quedará. */
+  function paintEdit(ed: EditPreview, p: PageInfo, add: (e: Element) => void) {
+    for (const [x, y, w, h] of ed.removed) {
+      const c = document.createElement("div");
+      c.style.cssText = `position:absolute;z-index:4;left:${x}%;top:${y}%;width:${w}%;height:${h}%;background:${ed.bg ?? "rgba(229,72,77,.22)"};pointer-events:none;`;
+      add(c);
+    }
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${p.ptW} ${p.ptH}`);
+    svg.setAttribute("style", "position:absolute;z-index:6;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;");
+    ed.lines.forEach((line, i) => {
+      const tx = document.createElementNS(NS, "text");
+      tx.setAttribute("x", String((ed.x / 100) * p.ptW));
+      tx.setAttribute("y", String((ed.baseline / 100) * p.ptH + i * ed.leading));
+      tx.setAttribute("font-size", String(ed.size));
+      tx.setAttribute("fill", ed.color);
+      tx.setAttribute("text-anchor", ed.anchor);
+      tx.setAttribute("style", `${ed.font}white-space:pre;`);
+      tx.textContent = line;
+      svg.appendChild(tx);
+    });
+    add(svg);
   }
 
   /** Debuxa os cambios pendentes por riba das páxinas (non toca o PDF). */
@@ -829,7 +856,7 @@
         continue;
       }
 
-      const add = (el: HTMLElement) => {
+      const add = (el: Element) => {
         el.classList.add("ov");
         p.wrap.appendChild(el);
       };
@@ -876,8 +903,13 @@
         for (const b of ov.redact.boxes) {
           if (b.page !== p.n) continue;
           const e = document.createElement("div");
+          const ed = b.edit;
+          const on = ov.redact.selected === b.id;
+          if (ed) paintEdit(ed, p, add);
           // z-index por riba da capa de texto e das ligazóns, para poder collelas.
-          e.style.cssText = `position:absolute;z-index:5;left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%;background:rgba(0,0,0,.85);outline:1px solid #e5484d;cursor:move;touch-action:none;`;
+          e.style.cssText = ed
+            ? `position:absolute;z-index:5;left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%;background:${ed.bg ?? "transparent"};outline:${on ? "2px solid #3b82f6" : "1px dashed #3b82f6"};cursor:move;touch-action:none;`
+            : `position:absolute;z-index:5;left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%;background:rgba(0,0,0,.85);outline:1px solid #e5484d;cursor:move;touch-action:none;`;
           e.onpointerdown = (ev) => editRedact(ev, e, b, "move", ov.redact!, p);
           const x = document.createElement("button");
           x.textContent = "×";

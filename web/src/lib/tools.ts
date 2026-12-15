@@ -20,7 +20,7 @@ export type Opt =
 
 export interface Tool {
   id: string;
-  group: "imaxe" | "pdf" | "audio" | "subs";
+  group: "imaxe" | "pdf" | "docs" | "audio" | "subs";
   icon: string;
   title: string;
   desc: string;
@@ -54,7 +54,7 @@ const LANGS = (): Choice[] => [
 const DEFAULT_LANG = (): Lang => (({ gl: "glg", es: "spa", en: "eng" } as Record<string, Lang>)[get(lang)] ?? "glg");
 export const MIME_OF: Record<string, string> = { mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", opus: "audio/ogg", gif: "image/gif" };
 
-const QUALITY = (): Choice[] => [
+export const QUALITY = (): Choice[] => [
   { value: "95", label: tr("Máxima"), sub: "95" },
   { value: "85", label: tr("Alta"), sub: "85" },
   { value: "70", label: tr("Media"), sub: "70" },
