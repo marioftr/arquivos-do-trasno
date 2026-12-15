@@ -19,6 +19,20 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.3.1",
+    date: "2026-12-15",
+    title: {
+      gl: "Arranxos en libros e cómics",
+      es: "Arreglos en libros y cómics",
+      en: "Fixes for books and comics",
+    },
+    changes: [
+      { kind: "fixed", gl: "O visor de libros abre o capítulo que toca aínda que o libro comece por unha portada sen texto, e os libros ou cómics estragados dan un erro claro en vez de fallar.", es: "El visor de libros abre el capítulo que toca aunque el libro empiece por una portada sin texto, y los libros o cómics estropeados dan un error claro en vez de fallar.", en: "The book viewer opens the right chapter even when the book starts with a cover page without text, and damaged books or comics give a clear error instead of failing." },
+      { kind: "fixed", gl: "Ao pasar un libro a Markdown, os parágrafos que empezan por un guión, un número ou «#» xa non se len como listas ou títulos.", es: "Al pasar un libro a Markdown, los párrafos que empiezan por un guion, un número o «#» ya no se leen como listas o títulos.", en: "When converting a book to Markdown, paragraphs starting with a dash, a number or “#” are no longer read as lists or headings." },
+      { kind: "better", gl: "Ao unir vídeos recodificando, os de móbil en vertical consérvanse en vertical. Corrixidos pequenos erros ao pasar texto a EPUB e ao extraer páxinas de cómics.", es: "Al unir vídeos recodificando, los de móvil en vertical se conservan en vertical. Corregidos pequeños errores al pasar texto a EPUB y al extraer páginas de cómics.", en: "When joining videos with re-encoding, vertical phone videos stay vertical. Fixed small errors when converting text to EPUB and extracting comic pages." },
+    ],
+  },
+  {
     version: "0.3.0",
     date: "2026-12-15",
     title: {

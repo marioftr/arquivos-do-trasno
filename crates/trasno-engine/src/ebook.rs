@@ -1,7 +1,7 @@
 //! Libros electrónicos: EPUB e FB2.
 //!
 //! Le a estrutura (metadatos, capítulos, portada), pasa o contido a texto, Markdown ou EPUB e edita os metadatos dun EPUB.
-//! Sempre se traballa sobre unha copia: o orixinal non se toca. Os libros con DRM non se len (non hai forma de saltalo, nin se intenta).
+//! Sempre se traballa sobre unha copia: o orixinal non se toca. A app non rexeita ningún libro; se algún capítulo está cifrado, ese capítulo non se pode ler como texto e iso é todo (non se intenta saltar ningunha protección).
 //!
 //! O contido pásase a un modelo sinxelo (`Book`): capítulos con parágrafos, títulos, listas e citas, co énfase en cursiva e negra.
 //! Non leva imaxes nin estilos: o que sae é o texto, ben ordenado.
@@ -292,6 +292,9 @@ fn strip_html(s: &str) -> String {
 
 type Zip = zip::ZipArchive<std::fs::File>;
 
+/// O máis que se le dunha entrada dun paquete (un capítulo ou unha imaxe de 512 MB xa non é un libro normal).
+pub const MAX_ENTRY: u64 = 512 << 20;
+
 fn open_zip(path: &Path) -> Result<Zip> {
     if !path.is_file() {
         return Err(EngineError::InputNotFound(path.to_path_buf()));
@@ -345,9 +348,10 @@ fn read_entry(z: &mut Zip, name: &str) -> Option<Vec<u8>> {
         let low = name.to_lowercase();
         z.file_names().find(|n| n.to_lowercase() == low)?.to_string()
     };
-    let mut f = z.by_name(&real).ok()?;
-    let mut buf = Vec::with_capacity(f.size() as usize);
-    f.read_to_end(&mut buf).ok()?;
+    let f = z.by_name(&real).ok()?;
+    // O tamaño que di o paquete non se fía (podería pedir moita memoria): límite á lectura.
+    let mut buf = Vec::with_capacity((f.size() as usize).min(64 << 20));
+    f.take(MAX_ENTRY).read_to_end(&mut buf).ok()?;
     Some(buf)
 }
 
@@ -366,7 +370,7 @@ pub fn decode_xml(bytes: &[u8]) -> String {
     let head = String::from_utf8_lossy(&bytes[..bytes.len().min(200)]).to_lowercase();
     let declared = head.find("encoding=").and_then(|p| {
         let r = &head[p + 9..];
-        let q = r.chars().next()?;
+        let q = r.chars().next().filter(|c| *c == '"' || *c == '\'')?;
         let r = &r[1..];
         r.find(q).map(|e| r[..e].to_string())
     });
@@ -644,7 +648,7 @@ const BLOCK_TAGS: &[&str] = &[
 pub fn html_to_blocks(toks: &[Tok]) -> Vec<Block> {
     let mut out = Vec::new();
     let mut acc = Acc::default();
-    let (mut em, mut strong, mut quote, mut pre) = (0u32, 0u32, 0u32, 0u32);
+    let (mut em, mut strong, mut quote, mut pre, mut item) = (0u32, 0u32, 0u32, 0u32, 0u32);
     let mut skip: Option<String> = None;
     let mut kind = Kind::Para;
     let mut level = 0u8;
@@ -674,14 +678,19 @@ pub fn html_to_blocks(toks: &[Tok]) -> Vec<Block> {
                 }
                 if BLOCK_TAGS.contains(&n) {
                     flush(&mut acc, &mut out, kind, level, quote);
-                    kind = Kind::Para;
+                    // Un parágrafo dentro dun elemento de lista segue sendo o elemento da lista.
+                    kind = if item > 0 && matches!(n, "p" | "div") { Kind::Item } else { Kind::Para };
                     level = 0;
                     match n {
                         "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                             kind = Kind::Heading;
                             level = n.as_bytes()[1] - b'0';
                         }
-                        "li" | "dt" | "dd" => kind = Kind::Item,
+                        "li" => {
+                            kind = Kind::Item;
+                            item += 1;
+                        }
+                        "dt" | "dd" => kind = Kind::Item,
                         "blockquote" => quote += 1,
                         "pre" => pre += 1,
                         "hr" => out.push(Block { kind: Kind::Rule, level: 0, plain: String::new(), md: String::new() }),
@@ -702,13 +711,14 @@ pub fn html_to_blocks(toks: &[Tok]) -> Vec<Block> {
                 let n = name.as_str();
                 if BLOCK_TAGS.contains(&n) {
                     flush(&mut acc, &mut out, kind, level, quote);
-                    kind = Kind::Para;
                     level = 0;
                     match n {
                         "blockquote" => quote = quote.saturating_sub(1),
                         "pre" => pre = pre.saturating_sub(1),
+                        "li" => item = item.saturating_sub(1),
                         _ => {}
                     }
+                    kind = if item > 0 && matches!(n, "p" | "div") { Kind::Item } else { Kind::Para };
                 } else if matches!(n, "em" | "i" | "cite" | "dfn") {
                     em = em.saturating_sub(1);
                 } else if matches!(n, "strong" | "b") {
@@ -816,17 +826,17 @@ fn epub_chapters(z: &mut Zip, opf: &Opf, only: Option<usize>) -> Vec<Chapter> {
         if !is_doc(&item.media) || item.props.split_whitespace().any(|p| p == "nav") || locked.contains(&item.href) {
             continue;
         }
+        let Some(src) = read_text(z, &item.href) else { continue };
+        let blocks = html_to_blocks(&tokenize(&src));
+        // Os documentos sen texto (portada, páxinas de imaxe) non contan: o índice é o dos capítulos con texto.
+        if blocks.is_empty() {
+            continue;
+        }
         n += 1;
         if let Some(only) = only {
             if n - 1 != only {
                 continue;
             }
-        }
-        let Some(src) = read_text(z, &item.href) else { continue };
-        let blocks = html_to_blocks(&tokenize(&src));
-        if blocks.is_empty() {
-            n -= 1;
-            continue;
         }
         let title = titles
             .get(&item.href)
@@ -834,6 +844,9 @@ fn epub_chapters(z: &mut Zip, opf: &Opf, only: Option<usize>) -> Vec<Chapter> {
             .or_else(|| blocks.iter().find(|b| b.kind == Kind::Heading).map(|b| clean(&b.plain)))
             .unwrap_or_default();
         out.push(Chapter { title, blocks });
+        if only.is_some() {
+            break;
+        }
     }
     out
 }
@@ -1042,7 +1055,7 @@ pub fn info(path: &Path) -> Result<BookInfo> {
     if ext == "fb2" {
         let b = read_fb2(path, true)?;
         let words = count_words(&b);
-        let images = std::fs::read_to_string(path).map(|s| s.matches("<binary").count()).unwrap_or(0);
+        let images = std::fs::read(path).map(|b| b.windows(7).filter(|w| w.eq_ignore_ascii_case(b"<binary")).count()).unwrap_or(0);
         return Ok(BookInfo { format: "FB2".into(), version: String::new(), identifier: String::new(), chapters: b.chapters.len(), words, images, files: 1, has_cover: b.cover.is_some(), meta: b.meta });
     }
     let mut z = open_zip(path)?;
@@ -1160,6 +1173,18 @@ pub fn to_text(b: &Book) -> String {
     s
 }
 
+/// Un parágrafo que empeza por «- », «#», «1.», «>»… sairía como lista ou título en Markdown: escápase a primeira marca.
+fn lead_escape(md: &str) -> String {
+    let t = md.trim_start();
+    let digits = t.chars().take_while(|c| c.is_ascii_digit()).count();
+    let numbered = digits > 0 && matches!(t[digits..].chars().next(), Some('.') | Some(')'));
+    if t.starts_with(['#', '>', '-', '+', '|']) || numbered {
+        let at = md.len() - t.len() + if numbered { digits } else { 0 };
+        return format!("{}\\{}", &md[..at], &md[at..]);
+    }
+    md.to_string()
+}
+
 pub fn to_markdown(b: &Book) -> String {
     let mut out = String::new();
     if !b.meta.title.is_empty() {
@@ -1179,7 +1204,7 @@ pub fn to_markdown(b: &Book) -> String {
             if prev_item && !is_item {
                 out.push('\n');
             }
-            let md = blk.md.replace('\n', "  \n");
+            let md = lead_escape(&blk.md).replace('\n', "  \n");
             match blk.kind {
                 Kind::Heading => out.push_str(&format!("{} {}\n\n", heading_hashes(blk.level, 1), blk.md.replace('\n', " "))),
                 Kind::Para => out.push_str(&format!("{md}\n\n")),
@@ -1245,14 +1270,45 @@ fn link_end(cs: &[char], i: usize) -> Option<usize> {
     cs[close + 2..].iter().position(|x| *x == ')').map(|p| close + 2 + p + 1)
 }
 
+/// «[texto](url)» → «texto» e as imaxes fóra, deixando o resto do Markdown (énfase, escapes) como está.
+fn no_links(s: &str) -> String {
+    let cs: Vec<char> = s.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < cs.len() {
+        if cs[i] == '\\' && i + 1 < cs.len() {
+            out.push(cs[i]);
+            out.push(cs[i + 1]);
+            i += 2;
+        } else if cs[i] == '!' && cs.get(i + 1) == Some(&'[') && link_end(&cs, i + 1).is_some() {
+            i = link_end(&cs, i + 1).unwrap();
+        } else if cs[i] == '[' && link_end(&cs, i).is_some() {
+            let close = cs[i..].iter().position(|x| *x == ']').map(|p| i + p).unwrap_or(i);
+            out.extend(&cs[i + 1..close]);
+            i = link_end(&cs, i).unwrap();
+        } else {
+            out.push(cs[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
 fn chapter_line(l: &str) -> bool {
     let t = l.trim().to_lowercase();
     if t.is_empty() || t.chars().count() > 60 {
         return false;
     }
-    ["capítulo ", "capitulo ", "chapter ", "parte ", "part ", "prólogo", "prologo", "epílogo", "epilogo", "prologue", "epilogue", "libro ", "book "]
-        .iter()
-        .any(|p| t.starts_with(p) && (!p.ends_with(' ') || t.len() > p.len()))
+    // «Capítulo 3», «Chapter IV», «Parte dous»…: tras a palabra vai un número (ou romano); así non se tomam por títulos as frases que empezan por «Parte de…».
+    let numbered = |rest: &str| {
+        let w = rest.split_whitespace().next().unwrap_or("").trim_matches(|c: char| !c.is_alphanumeric());
+        !w.is_empty() && (w.chars().all(|c| c.is_ascii_digit()) || w.chars().all(|c| "ivxlcdm".contains(c)))
+    };
+    if ["prólogo", "prologo", "epílogo", "epilogo", "prologue", "epilogue"].iter().any(|p| t.starts_with(p)) {
+        return true;
+    }
+    ["capítulo ", "capitulo ", "chapter "].iter().any(|p| t.starts_with(p) && t.len() > p.len())
+        || ["parte ", "part ", "libro ", "book "].iter().any(|p| t.strip_prefix(p).map(numbered).unwrap_or(false))
 }
 
 /// Texto plano → libro. Os parágrafos van separados por liñas en branco; se non hai ningunha, cada liña é un parágrafo.
@@ -1313,7 +1369,7 @@ pub fn book_from_markdown(text: &str, title: &str) -> Book {
         if para.is_empty() {
             return;
         }
-        let md = para.join(" ");
+        let md = no_links(&para.join(" "));
         para.clear();
         blocks.push(Block { kind: Kind::Para, level: 0, plain: strip_md(&md), md });
     };
@@ -1397,7 +1453,7 @@ fn inline_html(md: &str) -> String {
     let mut i = 0;
     while i < cs.len() {
         let c = cs[i];
-        if c == '\\' && i + 1 < cs.len() && (cs[i + 1] == '*' || cs[i + 1] == '\\') {
+        if c == '\\' && i + 1 < cs.len() && cs[i + 1].is_ascii_punctuation() {
             out.push(cs[i + 1]);
             i += 2;
             continue;
@@ -1503,7 +1559,7 @@ pub fn write_epub(book: &Book, output: &Path, overwrite: bool) -> Result<PathBuf
         return bad("O libro non ten texto: non hai nada que gardar.");
     }
     let meta = &book.meta;
-    let lang = if meta.language.trim().is_empty() { "und".to_string() } else { meta.language.trim().to_string() };
+    let lang = if meta.language.trim().is_empty() { "und".to_string() } else { escape(meta.language.trim()) };
     let title = if meta.title.trim().is_empty() { "Sen título".to_string() } else { meta.title.trim().to_string() };
     let uid = format!("urn:uuid:{}", uuid::Uuid::new_v4());
 
@@ -1542,12 +1598,12 @@ pub fn write_epub(book: &Book, output: &Path, overwrite: bool) -> Result<PathBuf
     if let Some((mime, bytes)) = &book.cover {
         let name = format!("portada.{}", ext_of_mime(mime));
         files.push((format!("OEBPS/{name}"), bytes.clone()));
-        cover_manifest = format!("    <item id=\"portada\" href=\"{name}\" media-type=\"{mime}\" properties=\"cover-image\"/>\n");
+        cover_manifest = format!("    <item id=\"portada\" href=\"{name}\" media-type=\"{}\" properties=\"cover-image\"/>\n", escape(mime));
         cover_meta = "    <meta name=\"cover\" content=\"portada\"/>\n".into();
     }
 
     let mut md = String::new();
-    md.push_str(&format!("    <dc:identifier id=\"bookid\">{uid}</dc:identifier>\n    <dc:title>{}</dc:title>\n    <dc:language>{}</dc:language>\n", escape(&title), escape(&lang)));
+    md.push_str(&format!("    <dc:identifier id=\"bookid\">{uid}</dc:identifier>\n    <dc:title>{}</dc:title>\n    <dc:language>{}</dc:language>\n", escape(&title), lang));
     for a in meta.author.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()) {
         md.push_str(&format!("    <dc:creator>{}</dc:creator>\n", escape(a)));
     }
@@ -1990,7 +2046,7 @@ pub fn extract_images(input: &Path, dir: &Path, only_cover: bool) -> Result<Vec<
     let opf = load_opf(&mut z)?;
     if only_cover {
         let Some(c) = cover_item(&opf) else { return bad("Este libro non ten portada.") };
-        let name = format!("portada.{}", c.href.rsplit('.').next().unwrap_or("jpg"));
+        let name = format!("portada.{}", ext_of_mime(&c.media));
         let bytes = read_entry(&mut z, &c.href).ok_or_else(|| EngineError::Book("Este libro non ten portada.".into()))?;
         list.push((name, bytes));
     } else {
@@ -2212,5 +2268,101 @@ mod tests {
         m.title = "Outro".into();
         write_meta(&p, &dir.path().join("e.epub"), false, &m, &CoverChange::Keep).unwrap();
         assert_eq!(read_meta(&dir.path().join("e.epub")).unwrap().title, "Outro");
+    }
+
+    /// EPUB mínimo: documentos (nome, contido XHTML do corpo) na orde do spine.
+    fn mini_epub(path: &Path, docs: &[(&str, &str)]) {
+        let mut w = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+        let o = zip::write::SimpleFileOptions::default();
+        w.start_file("mimetype", o).unwrap();
+        w.write_all(b"application/epub+zip").unwrap();
+        w.start_file("META-INF/container.xml", o).unwrap();
+        w.write_all(b"<container><rootfiles><rootfile full-path=\"c.opf\"/></rootfiles></container>").unwrap();
+        let items: String = docs.iter().map(|(n, _)| format!("<item id=\"{n}\" href=\"{n}.xhtml\" media-type=\"application/xhtml+xml\"/>")).collect();
+        let spine: String = docs.iter().map(|(n, _)| format!("<itemref idref=\"{n}\"/>")).collect();
+        w.start_file("c.opf", o).unwrap();
+        w.write_all(format!("<package version=\"3.0\"><metadata xmlns:dc=\"x\"><dc:title>T</dc:title></metadata><manifest>{items}</manifest><spine>{spine}</spine></package>").as_bytes()).unwrap();
+        for (n, body) in docs {
+            w.start_file(format!("{n}.xhtml"), o).unwrap();
+            w.write_all(format!("<html><body>{body}</body></html>").as_bytes()).unwrap();
+        }
+        w.finish().unwrap();
+    }
+
+    #[test]
+    fn capitulos_do_visor_coinciden_co_indice_aínda_con_portada_sen_texto() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("l.epub");
+        // A portada (só unha imaxe) e unha páxina en branco non son capítulos.
+        mini_epub(&p, &[("portada", "<img src=\"c.jpg\"/>"), ("a", "<h1>Un</h1><p>Primeiro.</p>"), ("branco", "<p> </p>"), ("b", "<h1>Dous</h1><p>Segundo.</p>"), ("c", "<h1>Tres</h1><p>Terceiro.</p>")]);
+        let o = outline(&p).unwrap();
+        assert_eq!(o.titles, vec!["Un", "Dous", "Tres"]);
+        for (i, (t, txt)) in [("Un", "Primeiro."), ("Dous", "Segundo."), ("Tres", "Terceiro.")].iter().enumerate() {
+            let c = chapter(&p, i).unwrap();
+            assert_eq!(&c.title, t, "capítulo {i}");
+            assert!(c.blocks.iter().any(|b| b.plain == *txt), "capítulo {i}: {:?}", c.blocks);
+        }
+        assert!(chapter(&p, 3).is_err());
+    }
+
+    #[test]
+    fn paragrafo_dentro_de_item_segue_sendo_item() {
+        let b = html_to_blocks(&tokenize("<ul><li><p>a</p></li><li><p>b</p></li></ul><p>fin</p>"));
+        let k: Vec<_> = b.iter().map(|x| (x.kind, x.plain.as_str())).collect();
+        assert_eq!(k, vec![(Kind::Item, "a"), (Kind::Item, "b"), (Kind::Para, "fin")]);
+    }
+
+    #[test]
+    fn titulos_de_capitulo_en_texto_plano_sen_falsos_positivos() {
+        for ok in ["Capítulo 3", "CHAPTER IV", "Parte 2", "Part II", "Prólogo"] {
+            assert!(chapter_line(ok), "{ok}");
+        }
+        for no in ["Parte de la gente no lo sabe", "Book clubs are fun", "Part of me wonders", "Capítulo "] {
+            assert!(!chapter_line(no), "{no}");
+        }
+    }
+
+    #[test]
+    fn markdown_non_confunde_un_paragrafo_cunha_lista_ou_un_titulo() {
+        let mut b = Book::default();
+        b.chapters = vec![Chapter { title: String::new(), blocks: vec![
+            Block { kind: Kind::Para, level: 0, plain: "- Ola, dixo.".into(), md: "- Ola, dixo.".into() },
+            Block { kind: Kind::Para, level: 0, plain: "# 1".into(), md: "# 1".into() },
+            Block { kind: Kind::Para, level: 0, plain: "2. Algo".into(), md: "2. Algo".into() },
+            Block { kind: Kind::Para, level: 0, plain: "Normal - con guión".into(), md: "Normal - con guión".into() },
+        ] }];
+        let md = to_markdown(&b);
+        assert!(md.contains("\\- Ola, dixo."), "{md}");
+        assert!(md.contains("\\# 1"), "{md}");
+        assert!(md.contains("2\\. Algo"), "{md}");
+        assert!(md.contains("Normal - con guión"), "{md}");
+        // E ao volver ler o Markdown, o texto é o mesmo e non hai listas nin títulos.
+        let back = book_from_markdown(&md, "x");
+        assert!(back.chapters.iter().flat_map(|c| &c.blocks).all(|x| x.kind == Kind::Para), "{:?}", back.chapters);
+    }
+
+    #[test]
+    fn markdown_a_epub_quita_as_ligazons_e_respeita_os_escapes() {
+        let b = book_from_markdown("Mira [esta web](http://x.y) e ![foto](a.png) ou \\# isto.", "t");
+        assert_eq!(b.chapters[0].blocks[0].plain, "Mira esta web e  ou # isto.");
+        let html = inline_html(&b.chapters[0].blocks[0].md);
+        assert!(html.contains("esta web") && !html.contains("http") && html.contains("# isto") && !html.contains('\\'), "{html}");
+    }
+
+    #[test]
+    fn cabeceira_xml_mal_formada_non_rompe() {
+        // Unha comilla non ASCII tras «encoding=» non pode facer que o programa caia.
+        let s = decode_xml("<?xml version=\"1.0\" encoding=é?><a>ola</a>".as_bytes());
+        assert!(s.contains("ola"));
+    }
+
+    #[test]
+    fn idioma_con_comillas_non_rompe_o_xml_do_epub() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("x.epub");
+        let mut b = book_from_text("Ola\n\nMundo", "T");
+        b.meta.language = "g\"l<&".into();
+        write_epub(&b, &out, false).unwrap();
+        assert_eq!(info(&out).unwrap().chapters, 1);
     }
 }

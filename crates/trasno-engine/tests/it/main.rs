@@ -10,6 +10,7 @@ mod codificadores;
 mod edit_plan;
 mod extras;
 mod icons;
+mod libros;
 mod matriz;
 mod metadata;
 mod music_tags;

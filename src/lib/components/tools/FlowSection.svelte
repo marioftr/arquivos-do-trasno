@@ -190,7 +190,7 @@
             <NumberField label={$t("Tamaño máximo")} unit="GB" min={0.01} max={500} step={0.01} bind:value={s.maxGb} def={2} disabled={$busy} />
           {/if}
         {:else if s.t === "join"}
-          <SelectField label={$t("Como unir")} value={s.recode ? "recode" : "copy"} on:change={(e) => (steps[i] = { t: "join", recode: e.detail === "recode" })} options={[{ value: "copy", label: $t("Sen recodificar (rápido, mesmo formato)") }, { value: "recode", label: $t("Recodificando (valen formatos e tamaños distintos)") }]} disabled={$busy} />
+          <SelectField label={$t("Como unir")} hint={$t("Os vídeos xúntanse na orde da lista de ficheiros; arrástraos para cambiala.")} value={s.recode ? "recode" : "copy"} on:change={(e) => (steps[i] = { t: "join", recode: e.detail === "recode" })} options={[{ value: "copy", label: $t("Sen recodificar (rápido, mesmo formato)") }, { value: "recode", label: $t("Recodificando (valen formatos e tamaños distintos)") }]} disabled={$busy} />
         {:else if s.t === "audio"}
           <SelectField label={$t("Formato de saída")} bind:value={s.to} options={[{ value: "mp3", label: "MP3" }, { value: "m4a", label: "M4A" }]} def="mp3" disabled={$busy} />
         {/if}

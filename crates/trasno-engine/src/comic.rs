@@ -74,14 +74,19 @@ pub fn pages(path: &Path) -> Result<Vec<String>> {
     Ok(v)
 }
 
+/// Os bytes dunha entrada do paquete, con límite (o tamaño que declara o ficheiro non se fía).
+fn read_named(z: &mut Zip, name: &str) -> Result<Vec<u8>> {
+    let f = z.by_name(name).map_err(zerr)?;
+    let mut buf = Vec::with_capacity((f.size() as usize).min(64 << 20));
+    f.take(crate::ebook::MAX_ENTRY).read_to_end(&mut buf)?;
+    Ok(buf)
+}
+
 pub fn page_bytes(path: &Path, index: usize) -> Result<(String, Vec<u8>)> {
     let names = pages(path)?;
     let name = names.get(index).ok_or_else(|| EngineError::Book("Esa páxina non existe.".into()))?.clone();
-    let mut z = open(path)?;
-    let mut f = z.by_name(&name).map_err(zerr)?;
-    let mut buf = Vec::with_capacity(f.size() as usize);
-    f.read_to_end(&mut buf)?;
-    Ok((name, buf))
+    let bytes = read_named(&mut open(path)?, &name)?;
+    Ok((name, bytes))
 }
 
 /// Garda a páxina `index` nun ficheiro (para amosala).
@@ -145,10 +150,11 @@ pub fn info(path: &Path) -> Result<ComicInfo> {
 /// Garda todas as páxinas no cartafol `dir` co seu nome (sen pisar nada: se existe, engade un número).
 pub fn extract(input: &Path, dir: &Path) -> Result<Vec<PathBuf>> {
     let names = pages(input)?;
+    let mut z = open(input)?;
     std::fs::create_dir_all(dir)?;
     let mut out = Vec::new();
-    for (i, _) in names.iter().enumerate() {
-        let (name, bytes) = page_bytes(input, i)?;
+    for (i, name) in names.iter().enumerate() {
+        let bytes = read_named(&mut z, name)?;
         let ext = name.rsplit('.').next().unwrap_or("jpg").to_lowercase();
         let target = unique_in(dir, &format!("{:04}.{ext}", i + 1));
         std::fs::write(&target, bytes)?;
@@ -240,7 +246,7 @@ pub fn recompress(input: &Path, output: &Path, overwrite: bool, quality: u8, max
             if !is_dir && is_image_name(&name) {
                 images += 1;
                 let mut bytes = Vec::new();
-                z.by_index(i).map_err(zerr)?.read_to_end(&mut bytes)?;
+                z.by_index(i).map_err(zerr)?.take(crate::ebook::MAX_ENTRY).read_to_end(&mut bytes)?;
                 if let Some(new) = recompress_image(&name, &bytes, quality, max_side) {
                     w.start_file(name.as_str(), deflated).map_err(zerr)?;
                     w.write_all(&new)?;

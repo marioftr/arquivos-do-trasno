@@ -606,7 +606,8 @@ pub fn concat_reencode(inputs: &[PathBuf], output_final: &Path, overwrite: bool)
         duration: f64,
     }
     let mut clips = Vec::new();
-    let (mut w, mut h, mut fps) = (0i64, 0i64, 0f64);
+    let (mut w, mut h) = (0i64, 0i64);
+    let mut fps = "30".to_string();
     for (i, p) in inputs.iter().enumerate() {
         if !p.is_file() {
             return Err(EngineError::InputNotFound(p.clone()));
@@ -614,19 +615,29 @@ pub fn concat_reencode(inputs: &[PathBuf], output_final: &Path, overwrite: bool)
         let info = probe(p)?;
         let streams = info["streams"].as_array().cloned().unwrap_or_default();
         let v = streams.iter().find(|s| s["codec_type"] == "video");
-        if v.is_none() {
+        let Some(v) = v else {
             return Err(EngineError::IntegrityCheck("Un dos ficheiros non ten vídeo: non se pode xuntar con este modo.".into()));
-        }
+        };
         if i == 0 {
-            let v = v.unwrap();
             w = v["width"].as_i64().unwrap_or(0);
             h = v["height"].as_i64().unwrap_or(0);
-            fps = v["avg_frame_rate"]
-                .as_str()
-                .and_then(|r| r.split_once('/'))
-                .and_then(|(n, d)| Some(n.parse::<f64>().ok()? / d.parse::<f64>().ok()?))
-                .filter(|f| f.is_finite() && *f > 1.0)
-                .unwrap_or(30.0);
+            // Un vídeo de móbil gravado en vertical vén con tamaño de horizontal e unha rotación: ffmpeg xírao ao ler.
+            let rot = v["side_data_list"]
+                .as_array()
+                .and_then(|l| l.iter().find_map(|d| d["rotation"].as_f64()))
+                .or_else(|| v["tags"]["rotate"].as_str().and_then(|r| r.parse::<f64>().ok()))
+                .unwrap_or(0.0);
+            if (rot.abs().round() as i64 / 90) % 2 == 1 {
+                std::mem::swap(&mut w, &mut h);
+            }
+            // A cadencia tal cal («30000/1001»), non redondeada.
+            if let Some((n, d)) = v["avg_frame_rate"].as_str().and_then(|r| r.split_once('/')) {
+                if let (Ok(n), Ok(d)) = (n.parse::<f64>(), d.parse::<f64>()) {
+                    if d > 0.0 && n / d > 1.0 && n / d < 1000.0 {
+                        fps = format!("{}/{}", n as i64, d as i64);
+                    }
+                }
+            }
         }
         let duration = info["format"]["duration"].as_str().and_then(|d| d.parse::<f64>().ok()).unwrap_or(0.0);
         clips.push(Clip { has_audio: streams.iter().any(|s| s["codec_type"] == "audio"), duration });
@@ -640,7 +651,7 @@ pub fn concat_reencode(inputs: &[PathBuf], output_final: &Path, overwrite: bool)
     let mut joined = String::new();
     for (i, c) in clips.iter().enumerate() {
         filter.push_str(&format!(
-            "[{i}:v]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps:.3},format=yuv420p[v{i}];"
+            "[{i}:v]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p[v{i}];"
         ));
         joined.push_str(&format!("[v{i}]"));
         if any_audio {

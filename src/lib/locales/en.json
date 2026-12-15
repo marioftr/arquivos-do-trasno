@@ -2795,5 +2795,6 @@
   "Non puiden ler texto neste libro: os capítulos están cifrados ou non teñen texto.": "I could not read any text in this book: the chapters are encrypted or have no text.",
   "Fan falta polo menos dous vídeos para xuntar.": "At least two videos are needed to join.",
   "Un dos ficheiros non ten vídeo: non se pode xuntar con este modo.": "One of the files has no video: it cannot be joined in this mode.",
-  "Non puiden ler o tamaño do primeiro vídeo.": "I could not read the size of the first video."
+  "Non puiden ler o tamaño do primeiro vídeo.": "I could not read the size of the first video.",
+  "Os vídeos xúntanse na orde da lista de ficheiros; arrástraos para cambiala.": "The videos are joined in the order of the file list; drag them to change it."
 }
