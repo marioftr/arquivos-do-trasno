@@ -23,6 +23,15 @@ for (let i = 0; i < 40; i++) {
     await sleep(250);
   }
 }
+// Perfís de execucións anteriores que quedaron sen borrar (pechadas a medias, ou con Edge aínda soltándoos).
+for (const d of fs.readdirSync(os.tmpdir())) {
+  if (!d.startsWith("trasno-web-")) continue;
+  try {
+    fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true, maxRetries: 3, retryDelay: 300 });
+  } catch {
+    // aínda en uso: queda para a próxima
+  }
+}
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "trasno-web-"));
 const edge = spawn(EDGE, ["--headless=new", "--remote-debugging-port=9333", `--user-data-dir=${profile}`, "--no-first-run", "--disable-gpu", "about:blank"], { stdio: "ignore" });
 let page = null;
@@ -399,9 +408,10 @@ try {
   }
   await sleep(500);
   try {
-    fs.rmSync(profile, { recursive: true, force: true });
+    // Windows ten o perfil bloqueado un instante despois de pechar Edge: reintenta ata soltalo.
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
   } catch {
-    // Windows ainda pode ter o perfil bloqueado un instante: o sistema limpa a carpeta temporal.
+    // Se segue bloqueado, a seguinte execución bórrao ao arrancar.
   }
 }
 console.log(fails ? `\n✗ ${fails} comprobación(s) fallaron.` : "\n✓ Todo en orde.");
