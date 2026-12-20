@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const repo = path.resolve(here, "..", "..");
-const PORT = 9222;
+const PORT = Number(process.env.TRASNO_E2E_PORT) || 9222;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export { sleep };

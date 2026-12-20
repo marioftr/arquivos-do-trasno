@@ -20,6 +20,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.4.2",
+    date: "2026-12-20",
+    title: { gl: "Zoom 3D sen conxelar", es: "Zoom 3D sin congelarse", en: "Smooth 3D zoom" },
+    changes: [
+      { kind: "fixed", gl: "O zoom do visor 3D vese ao momento, sen esperar a outro clic.", es: "El zoom del visor 3D se ve al momento, sin esperar a otro clic.", en: "3D viewer zoom shows instantly, with no need for another click." },
+    ],
+  },
+  {
     version: "0.4.1",
     date: "2026-12-15",
     title: {

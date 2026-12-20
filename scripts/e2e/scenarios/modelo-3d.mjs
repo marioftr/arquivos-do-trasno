@@ -152,6 +152,20 @@ f 4 1 5 8
     await app.ev(`document.querySelector('[title="Ampliar a lista"]').click()`);
     await app.sleep(200);
     c.ok(await app.ev(`document.querySelector('.stack .nodes').classList.contains('wide') && !!document.querySelector('[title="Limitar a altura da lista"]')`), "a lista pódese ampliar sen desprazamento e o botón pasa a limitar");
+    // O zoom coa roda debuxa de seguida (o OrbitControls aplícao dentro do evento) e en repouso a GPU non traballa.
+    const draws = (act) => app.ev(`(async () => {
+      const cv = document.querySelector('.canvas canvas');
+      let n = 0;
+      const P = WebGL2RenderingContext.prototype;
+      const orig = [P.drawElements, P.drawArrays];
+      P.drawElements = function (...a) { n++; return orig[0].apply(this, a); };
+      P.drawArrays = function (...a) { n++; return orig[1].apply(this, a); };
+      try { await (${act})(cv); } finally { [P.drawElements, P.drawArrays] = orig; }
+      return n;
+    })()`);
+    await app.sleep(1500);
+    c.ok((await draws(`async () => { await new Promise((r) => setTimeout(r, 600)); }`)) === 0, "en repouso o visor non debuxa");
+    c.ok((await draws(`async (cv) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 300)); }`)) > 0, "o zoom coa roda debúxase ao momento");
     if (process.env.TRASNO_SHOTS) await app.shot("escena.png");
   },
 };

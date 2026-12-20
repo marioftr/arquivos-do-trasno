@@ -100,6 +100,9 @@
     controls.zoomSpeed = 1.4;
     controls.panSpeed = 1.2;
     controls.zoomToCursor = true;
+    // A roda (e o xesto de pinza) aplícase dentro do propio evento, e o `update()` do bucle xa non ve cambio:
+    // sen isto o zoom non se debuxaba ata que outro control forzaba un fotograma.
+    controls.addEventListener("change", () => invalidate());
 
     const dom = renderer.domElement;
     dom.addEventListener("pointerdown", onDown);
