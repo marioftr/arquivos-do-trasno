@@ -67,7 +67,7 @@
 </script>
 
 <div class="jb" class:large class:paused class:ask role="group" aria-label={proc.title}>
-  <span class="jfill" style={`width:${Math.max(3, percent)}%`} aria-hidden="true"></span>
+  <span class="jfill" class:zero={percent === 0} style={`width:${percent}%`} aria-hidden="true"></span>
   {#if ask}
     <span class="jtext"><Icon name={paused ? "pause" : "warning"} size={large ? 18 : 14} /> <span class="q">{$t("Cancelar este proceso?")}</span><span class="pct">{percent} %</span></span>
     <button class="jx stop" on:click={confirm} title={$t("Si, cancelar")} aria-label={$t("Si, cancelar")}><Icon name="stop" size={large ? 18 : 14} /></button>
@@ -99,6 +99,8 @@
   .jb.large { height: 64px; border-radius: var(--radius-md); }
   .jb.paused, .jb.ask { --jc: var(--accent-pdf); border-color: color-mix(in srgb, var(--jc) 55%, var(--border)); }
   .jfill { position: absolute; left: 0; top: 0; bottom: 0; z-index: 0; background: color-mix(in srgb, var(--jc) 30%, transparent); border-right: 2px solid var(--jc); box-sizing: border-box; transition: width 0.3s, background 0.25s, border-color 0.25s; }
+  /* Ao 0 % a barra está baleira: sen ancho mínimo nin o filete da beira. */
+  .jfill.zero { border-right-width: 0; }
   .paused .jfill { animation: pausePulse 1.6s ease-in-out infinite; }
   @keyframes pausePulse { 50% { opacity: 0.55; } }
   .jmain, .jtext { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.6rem; padding: 0 0.7rem; background: none; border: none; color: var(--text); font-size: var(--fs-sm); text-align: left; }

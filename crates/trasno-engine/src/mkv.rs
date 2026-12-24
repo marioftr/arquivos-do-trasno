@@ -29,9 +29,9 @@ pub fn mkvmerge_path() -> Result<PathBuf> {
             }
         }
     }
-    which::which("mkvmerge")
-        .or_else(|_| crate::tools_install::installed(crate::tools_install::Tool::MkvToolNix, &file).ok_or(()))
-        .map_err(|_| EngineError::IntegrityCheck("Falta MKVToolNix (mkvmerge): instálao desde a xanela de extensións.".into()))
+    crate::syspath::which("mkvmerge")
+        .or_else(|| crate::tools_install::installed(crate::tools_install::Tool::MkvToolNix, &file))
+        .ok_or_else(|| EngineError::IntegrityCheck("Falta MKVToolNix (mkvmerge): instálao desde a xanela de extensións.".into()))
 }
 
 pub fn is_available() -> bool {

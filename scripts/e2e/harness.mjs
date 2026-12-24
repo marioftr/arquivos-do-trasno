@@ -231,6 +231,16 @@ export async function launch({ tessdata = false, noOffice = false } = {}) {
       await mouse("mouseReleased", x1, y1);
       await sleep(250);
     },
+    /** Premer o botón central, arrastrar e manter premido `hold` ms (para probar o desprazamento) antes de soltar. */
+    async middleDrag([x0, y0], [x1, y1], hold = 400) {
+      const mouse = (type, x, y) => send("Input.dispatchMouseEvent", { type, x, y, button: "middle", buttons: type === "mouseReleased" ? 0 : 4, clickCount: 1 });
+      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x0, y: y0 });
+      await mouse("mousePressed", x0, y0);
+      for (let i = 1; i <= 5; i++) await mouse("mouseMoved", x0 + ((x1 - x0) * i) / 5, y0 + ((y1 - y0) * i) / 5);
+      await sleep(hold);
+      await mouse("mouseReleased", x1, y1);
+      await sleep(150);
+    },
     async slider(label, value) {
       const r = await ev(`(()=>{const i=[...document.querySelectorAll('.stack input[type=range]')].find(x=>x.getAttribute('aria-label')===${JSON.stringify(label)}); if(!i) return 'sen slider '+${JSON.stringify(label)}; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,String(${value})); i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return 'ok';})()`);
       if (r !== "ok") throw new Error(r);

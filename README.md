@@ -22,6 +22,7 @@ Para audio e vídeo úsase [FFmpeg](https://ffmpeg.org/), que non se inclúe na 
 
 Os instaladores para Windows están en [Releases](https://github.com/marioftr/arquivos-do-trasno/releases/latest).
 A aplicación busca versións novas ao abrirse; pódese desactivar en *Novidades → Actualizacións*.
+O instalador ofrece galego, castelán e inglés (galego de entrada) e a aplicación ábrese no idioma escollido.
 
 Os instaladores non están asinados cun certificado de Windows, polo que SmartScreen pode amosar un aviso ao instalar
 (ver [Asinado e verificación](#asinado-e-verificación)).

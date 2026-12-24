@@ -45,6 +45,9 @@ export async function ffmpegAvailable(): Promise<boolean> {
   return call("ffmpeg_available");
 }
 
+/** Idioma escollido no instalador, se o hai. */
+export const installerLang = (): Promise<string | null> => call("installer_lang");
+
 export async function fileSize(path: string): Promise<number> {
   return call("file_size", { path });
 }

@@ -20,6 +20,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.4.3",
+    date: "2026-12-24",
+    title: { gl: "Instalador en galego e arranxos", es: "Instalador en gallego y arreglos", en: "Galician installer and fixes" },
+    changes: [
+      { kind: "new", gl: "O instalador ofrece galego, castelán e inglés; a app ábrese no que escollas.", es: "El instalador ofrece gallego, castellano e inglés; la app se abre en el que elijas.", en: "The installer offers Galician, Spanish and English; the app opens in your pick." },
+      { kind: "new", gl: "O avance do traballo vese na icona da barra de tarefas.", es: "El avance del trabajo se ve en el icono de la barra de tareas.", en: "Progress shows on the taskbar icon." },
+      { kind: "new", gl: "Moverse polos menús premendo e arrastrando co botón central do rato.", es: "Moverse por los menús pulsando y arrastrando con el botón central del ratón.", en: "Scroll menus by holding and dragging the middle mouse button." },
+      { kind: "fixed", gl: "FFmpeg instalado coa app aberta xa se recoñece, e o aviso pódese pechar.", es: "FFmpeg instalado con la app abierta ya se reconoce, y el aviso se puede cerrar.", en: "FFmpeg installed while the app is open is now found, and its notice can be closed." },
+      { kind: "better", gl: "O aviso dos vídeos que se ven nunha copia é máis curto e pódese pechar.", es: "El aviso de los vídeos que se ven en una copia es más corto y se puede cerrar.", en: "The notice for videos shown as a copy is shorter and can be closed." },
+    ],
+  },
+  {
     version: "0.4.2",
     date: "2026-12-20",
     title: { gl: "Zoom 3D sen conxelar", es: "Zoom 3D sin congelarse", en: "Smooth 3D zoom" },

@@ -17,13 +17,19 @@ export const LANGS: { id: Lang; label: string }[] = [
 const DICTS: Record<Lang, Record<string, string>> = { gl: {}, es, en };
 const STORAGE_KEY = "arquivos-do-trasno.lang";
 
+/** A primeira vez que se abre non hai idioma gardado: a app aparece en galego, ou no que se escolleu ao instalala. */
+export let firstRun = false;
+
 function initial(): Lang {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === "gl" || saved === "es" || saved === "en") return saved;
   } catch {
-    // sen almacenamento: úsase o idioma do sistema
+    // sen almacenamento: úsase o idioma por defecto
   }
+  firstRun = true;
+  // A app instalada empeza sempre en galego; a web segue o idioma do navegador.
+  if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) return "gl";
   const nav = (navigator.language || "gl").slice(0, 2).toLowerCase();
   return nav === "es" ? "es" : nav === "en" ? "en" : "gl";
 }

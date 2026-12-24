@@ -305,7 +305,7 @@
               <span></span>
               {#if step.job === "run"}
                 <div class="jobs" class:hl={step.hl === "bar"}>
-                  <span class="jfill" style={`width:${pct}%`}></span>
+                  <span class="jfill" class:zero={pct === 0} style={`width:${pct}%`}></span>
                   <span class="jtext"><b>foto.png</b><em>{pct} %</em></span>
                   <span class="jx"><Icon name="close" size={14} /></span>
                 </div>
@@ -484,6 +484,7 @@
 
   .status { flex: 0 0 44px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 0 14px 0 160px; background: var(--bg-rail); border-top: 1px solid var(--border); font-size: var(--fs-sm); }
   .jobs { position: relative; display: flex; align-items: stretch; width: 400px; height: 32px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input); overflow: hidden; }
+  .jfill.zero { border-right-width: 0; }
   .jfill { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 30%, transparent); border-right: 2px solid var(--accent); transition: width 0.26s linear; }
   .jtext { position: relative; flex: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; }
   .jtext em { font-style: normal; color: var(--text-muted); font-variant-numeric: tabular-nums; }

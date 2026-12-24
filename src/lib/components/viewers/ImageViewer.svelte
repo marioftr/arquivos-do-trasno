@@ -456,7 +456,7 @@
     </div>
   </div>
   {#if converted}
-    <p class="note" role="note">{$t("Vista previa convertida a PNG")}<InfoTip text={$t("O visor é o dun navegador e non le {ext}: móstrase unha copia en PNG só para velo. As ferramentas parten sempre do orixinal.", { ext: file.ext.toUpperCase() })} /></p>
+    <p class="note" role="note">{$t("Vista previa")}<InfoTip text={$t("Este formato non se ve directamente: móstrase unha copia en PNG só para ver.")} /></p>
   {/if}
   <div class="bar" class:tinybar={tiny} bind:clientWidth={barW}>
     <button class="btn" class:on={fit} on:click={() => (fit = true)}>{$t("Axustar")}</button>

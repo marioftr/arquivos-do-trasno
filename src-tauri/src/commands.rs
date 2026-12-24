@@ -109,6 +109,25 @@ pub fn ffmpeg_available() -> bool {
     trasno_engine::ffmpeg::is_available()
 }
 
+/// Idioma que se escolleu no instalador («gl», «es» ou «en»), se o hai: a app ábrese nel a primeira vez.
+#[tauri::command]
+pub fn installer_lang() -> Option<String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let out = std::process::Command::new("reg")
+            .creation_flags(0x0800_0000)
+            .args(["query", r"HKCU\Software\gal.trasno.estudio", "/v", "Language"])
+            .output()
+            .ok()?;
+        let text = String::from_utf8_lossy(&out.stdout).to_string();
+        let value = text.lines().find(|l| l.trim_start().starts_with("Language"))?.split("REG_SZ").nth(1)?.trim().to_string();
+        return ["gl", "es", "en"].contains(&value.as_str()).then_some(value);
+    }
+    #[cfg(not(windows))]
+    None
+}
+
 #[tauri::command]
 pub fn file_size(path: String) -> Result<u64, String> {
     std::fs::metadata(&path)
@@ -1790,52 +1809,10 @@ pub async fn pdf_repair(input: String, output: String, overwrite: bool) -> Resul
     .await
 }
 
-/// Un programa instalado mentres a app está aberta non aparece no PATH que ela herdou ao arrancar:
-/// volve ler o PATH do sistema e o do usuario desde o rexistro de Windows.
-#[cfg(windows)]
+/// Un programa instalado mentres a app está aberta non aparece no PATH que ela herdou ao arrancar: volve lelo do rexistro.
 fn refresh_path() {
-    fn read(key: &str) -> String {
-        let mut cmd = std::process::Command::new("reg");
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x0800_0000);
-        }
-        let Ok(out) = cmd.args(["query", key, "/v", "Path"]).output() else { return String::new() };
-        let text = String::from_utf8_lossy(&out.stdout).to_string();
-        text.lines()
-            .find(|l| l.trim_start().starts_with("Path"))
-            .and_then(|l| l.split("REG_EXPAND_SZ").nth(1).or_else(|| l.split("REG_SZ").nth(1)))
-            .map(|v| v.trim().to_string())
-            .unwrap_or_default()
-    }
-    fn expand(v: &str) -> String {
-        let mut out = String::new();
-        let mut rest = v;
-        while let Some(i) = rest.find('%') {
-            out.push_str(&rest[..i]);
-            let tail = &rest[i + 1..];
-            match tail.find('%') {
-                Some(j) => {
-                    out.push_str(&std::env::var(&tail[..j]).unwrap_or_default());
-                    rest = &tail[j + 1..];
-                }
-                None => {
-                    out.push('%');
-                    rest = tail;
-                }
-            }
-        }
-        out.push_str(rest);
-        out
-    }
-    let machine = read(r"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment");
-    let user = read(r"HKCU\Environment");
-    let current = std::env::var("PATH").unwrap_or_default();
-    let joined = [expand(&machine), expand(&user), current].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(";");
-    std::env::set_var("PATH", joined);
+    trasno_engine::syspath::refresh();
 }
-#[cfg(not(windows))]
-fn refresh_path() {}
 
 /// Programas externos que a app aproveita se están instalados.
 #[tauri::command]

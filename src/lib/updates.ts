@@ -18,7 +18,7 @@ export function notesFor(body: string, lang: string): string[] {
   const found: Record<string, string> = {};
   for (let i = 1; i < parts.length; i += 2) found[parts[i]] = parts[i + 1];
   const text = found[lang] ?? found.gl ?? body;
-  return text.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("- ")).map((l) => l.slice(2));
+  return text.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("- ")).map((l) => l.slice(2).replace(/<\/?sub>/g, ""));
 }
 
 export interface Found {

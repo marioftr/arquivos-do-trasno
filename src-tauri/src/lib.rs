@@ -42,6 +42,7 @@ pub fn run() {
             commands::detect_category,
             commands::forget_previews,
             commands::ffmpeg_available,
+            commands::installer_lang,
             commands::tools_status,
             commands::install_tool,
             commands::cancel_tool_install,

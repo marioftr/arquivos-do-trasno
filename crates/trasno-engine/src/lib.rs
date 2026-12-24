@@ -54,6 +54,7 @@ pub mod slice;
 pub mod stitch;
 pub mod subtitle_video;
 pub mod subtitles;
+pub mod syspath;
 pub mod tools_install;
 pub mod transcribe;
 pub mod torrent;

@@ -13,8 +13,8 @@
   import { activeForm } from "./lib/forms";
   import { get } from "svelte/store";
   import * as engine from "./lib/engine";
-  import { t, lang, LANGS, type Lang } from "./lib/i18n";
-  import { theme, dialog, pastedLink, downloadTab, openSettings, openHub, welcomeIfNeeded, tutorialOpen, tutorialSeen, openTutorial, type Theme } from "./lib/settings";
+  import { t, lang, firstRun, LANGS, type Lang } from "./lib/i18n";
+  import { theme, tools, dialog, pastedLink, downloadTab, openSettings, openHub, welcomeIfNeeded, tutorialOpen, tutorialSeen, openTutorial, type Theme } from "./lib/settings";
   import { appVersion, updateAvailable, autoUpdate } from "./lib/updates";
   import { startWatching } from "./lib/watch";
   import { watchExplorerMenu } from "./lib/explorerMenu";
@@ -27,6 +27,8 @@
   import { actions, tipsOn, liveProgress, jobEnd, bubble, hideBubble, trasnoCovered, trasnoSay, pickComment, trasnoClick, trasnoAway, viewCtx, DOCK, type ClickAction } from "./lib/agent";
   import { reportProgress } from "./lib/job";
   import { requestTool } from "./lib/toolinstall";
+  import { installAutoscroll } from "./lib/autoscroll";
+  import { setTaskbar } from "./lib/taskbar";
   import ToolNeedDialog from "./lib/components/ToolNeedDialog.svelte";
   import { actionFor, custom, slotsOf } from "./lib/keymap";
   import ActionList from "./lib/components/ui/ActionList.svelte";
@@ -48,7 +50,10 @@
   $: lastRun = running[0];
   $: pct = lastRun ? (lastRun.source === "app" && $liveProgress !== null ? $liveProgress : lastRun.progress) : 0;
   // O trasno-axente: avisa do importante (sempre) e, de cando en vez, comenta algo sobre o que hai á vista.
-  $: important = ffmpegOk === false && needsFfmpeg ? { kind: "ffmpeg", icon: "warning", tone: "var(--accent-pdf)", text: $t("Falta FFmpeg: sen el non podo traballar con audio nin vídeo. Prémeme para instalalo."), run: () => requestTool("ffmpeg") } : $updateAvailable ? { kind: "update", icon: "download", tone: "var(--accent)", text: $t("Hai unha versión nova. Prémeme para ver as novidades."), run: () => openHub("news.updates") } : null;
+  // Os avisos pódense pechar; o do menú de arriba segue aí para quen os queira (e volven se se reabre a app).
+  let dismissed: string[] = [];
+  const dismiss = (kind: string) => (dismissed = [...dismissed, kind]);
+  $: important = ffmpegOk === false && needsFfmpeg && !dismissed.includes("ffmpeg") ? { kind: "ffmpeg", icon: "warning", tone: "var(--accent-pdf)", text: $t("Falta FFmpeg: sen el non podo traballar con audio nin vídeo. Prémeme para instalalo."), run: () => void askFfmpeg() } : $updateAvailable && !dismissed.includes("update") ? { kind: "update", icon: "download", tone: "var(--accent)", text: $t("Hai unha versión nova. Prémeme para ver as novidades."), run: () => openHub("news.updates") } : null;
   // Sobre o trasno aparece un instante un símbolo só cando hai un aviso: sinal de erro nos erros e triángulo nos avisos do programa.
   $: alertIcon = $bubble?.kind === "warn" ? ("error" as const) : !$bubble && important ? (important.kind === "ffmpeg" ? ("warn" as const) : ("update" as const)) : null;
   let tipTimer: ReturnType<typeof setTimeout>;
@@ -167,6 +172,8 @@
   let winH = typeof innerHeight === "number" ? innerHeight : 800;
   $: histLimit = Math.max(4, Math.min(10, Math.floor((winH - 200) / 46)));
   $: if (!lastRun) pausedId.set(null);
+  // O avance do traballo actual tamén se ve na icona da barra de tarefas.
+  $: setTaskbar(lastRun ? ($pausedId === lastRun.id ? "paused" : pct > 0 ? "normal" : "indeterminate") : "none", pct);
   // Ao rematar un traballo: a barra enchese e muda de cor un instante, e se foi ben o trasno bota un salto.
   let endFlash: { kind: "done" | "cancelled" | "error"; title: string } | null = null;
   let endFill = 0;
@@ -182,7 +189,7 @@
   function showEnd(kind: "done" | "cancelled" | "error", title: string) {
     const same = endFlash?.kind === kind && endFlash.title === title;
     endFlash = { kind, title };
-    if (!same) endFill = Math.round(Math.max(0.03, lastPct) * 100);
+    if (!same) endFill = Math.round(lastPct * 100);
     endLeaving = false;
     clearTimeout(endTimer);
     clearTimeout(endTimer2);
@@ -226,7 +233,22 @@
   $: runningProcs = $procs.filter((p) => p.state === "running").length;
   let ffmpegOk: boolean | null = null;
 
-  engine.ffmpegAvailable().then((v) => (ffmpegOk = v));
+  /** Volve comprobar FFmpeg: pode instalarse coa app aberta (o motor relé o PATH do sistema). */
+  async function checkFfmpeg() {
+    try {
+      ffmpegOk = await engine.ffmpegAvailable();
+    } catch {
+      // se non se pode comprobar, non se avisa
+    }
+    return ffmpegOk;
+  }
+  /** Ao premer o aviso, antes de ofrecer instalalo comprobase de novo; se xa está, o aviso desaparece sen máis. */
+  async function askFfmpeg() {
+    if (!(await checkFfmpeg())) requestTool("ffmpeg");
+  }
+  void checkFfmpeg();
+  // O que se instala en Axustes → Extensións, ou desde o aviso, actualiza o estado.
+  $: if ($tools) ffmpegOk = $tools.ffmpeg;
   // Se a app se abriu desde o clic dereito do Explorador, só se mostra a xanela pequena do traballo.
   let quickJob: engine.StartupJob | null | undefined = undefined;
   engine.startupJob().then((j) => (quickJob = j)).catch(() => (quickJob = null));
@@ -304,6 +326,10 @@
     // Co zoom do navegador activado (necesario para recibir a pinza do touchpad), Ctrl + roda e Ctrl +/−/0 non poden
     // facer zoom da xanela enteira: o zoom da interface escóllese en Axustes e o das imaxes xestiónao o visor.
     window.addEventListener("wheel", (e) => e.ctrlKey && e.preventDefault(), { passive: false });
+    installAutoscroll();
+    // Primeira vez: o idioma que se escolleu no instalador (se non, galego).
+    if (firstRun) void engine.installerLang().then((l) => (l === "gl" || l === "es" || l === "en") && lang.set(l)).catch(() => {});
+    window.addEventListener("focus", () => void checkFfmpeg());
     window.addEventListener("keydown", (e) => (e.ctrlKey || e.metaKey) && ["+", "=", "-", "_", "0"].includes(e.key) && e.preventDefault());
     // Pechar co traballo a medias: avísase antes, e se se confirma páranse os procesos sen deixar ficheiros rotos.
     unlistenClose = await getCurrentWindow().onCloseRequested(async (e) => {
@@ -421,7 +447,7 @@
       {#if $bubble}
         <Bubble b={$bubble} />
       {:else if important}
-        <Bubble b={{ id: 0, text: important.text, kind: "warn" }} press={important.run} />
+        <Bubble b={{ id: 0, text: important.text, kind: "warn" }} press={important.run} onClose={() => dismiss(important.kind)} />
       {/if}
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -473,7 +499,7 @@
         {/if}
       {:else if endFlash}
         <div class={`jobs end ${endFlash.kind}`} class:leaving={endLeaving} role="status">
-          <span class="jfill" style={`width:${endFill}%`} aria-hidden="true"></span>
+          <span class="jfill" class:zero={endFill === 0} style={`width:${endFill}%`} aria-hidden="true"></span>
           <span class="jtext"><Icon name={endFlash.kind === "done" ? "check" : endFlash.kind === "error" ? "exclamation" : "close"} size={14} /> {endFlash.kind === "done" ? $t("Feito") : endFlash.kind === "error" ? $t("Con erro") : $t("Cancelado")}<span class="jt2">{endFlash.title}</span></span>
         </div>
       {:else}
@@ -484,7 +510,7 @@
     </div>
     <div class="rside">
       {#if ffmpegOk === false && needsFfmpeg}
-        <button class="aviso" on:click={() => requestTool("ffmpeg")}><Icon name="warning" size={14} /> {$t("Falta ffmpeg: instalalo agora")}</button>
+        <button class="aviso" on:click={() => void askFfmpeg()}><Icon name="warning" size={14} /> {$t("Falta ffmpeg: instalalo agora")}</button>
       {/if}
       {#if $updateAvailable}
         <button class="aviso up" on:click={() => openHub("news.updates")}><Icon name="download" size={14} /> {$t("Hai unha versión nova")}</button>
@@ -546,6 +572,7 @@
   .jfill { position: absolute; left: 0; top: 0; bottom: 0; z-index: 0; background: color-mix(in srgb, var(--jc) 30%, transparent); border-right: 2px solid var(--jc); box-sizing: border-box; }
   .jobs.end.cancelled { --jc: var(--accent-pdf); }
   .jobs.end.error { --jc: var(--accent-video); }
+  .jfill.zero { border-right-width: 0; }
   .jobs.end .jfill { transition: width 0.45s ease-out, background 0.25s; }
   .jobs.end.leaving { animation: leave 0.32s ease-in forwards; transform-origin: right center; }
   @keyframes leave { to { opacity: 0; transform: scaleX(0.2); } }

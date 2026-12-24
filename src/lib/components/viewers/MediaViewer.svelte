@@ -13,6 +13,7 @@
   import { tools, openSettings } from "../../settings";
   import { requestTool } from "../../toolinstall";
   import { t } from "../../i18n";
+  import { noteClosed, closeNote } from "../../closedNotes";
   import Timeline from "../ui/Timeline.svelte";
   import Icon from "../Icon.svelte";
   import SidePanel from "../ui/SidePanel.svelte";
@@ -576,9 +577,16 @@
 
   const tick_ = () => new Promise((r) => setTimeout(r, 120));
   const WHY_PREVIEW =
-    "O visor é o dun navegador e só le uns poucos formatos (sobre todo MP4 e WebM): prepárase unha copia temporal só para velo, coa mesma resolución. Ao exportar pártese sempre do ficheiro orixinal.";
+    "Este formato non se reproduce directamente: móstrase unha copia só para ver.";
   let preparing = false;
   let converted = false; // a vista previa non é o ficheiro orixinal (recodificada)
+  // O aviso «Vista previa» pódese pechar; lémbrase por ficheiro, así que só sae en ficheiros novos.
+  let noteVer = 0;
+  $: noteOpen = converted && !noteClosed("preview", file.path, noteVer);
+  const closePreviewNote = () => {
+    closeNote("preview", file.path);
+    noteVer++;
+  };
   let failMsg = "";
   let triedPreview = false;
   let preparingNow = false;
@@ -723,8 +731,8 @@
           {#if loadingSeg}<div class="segload" role="status"><span class="indet" aria-hidden="true"><span></span></span>{$t("Preparando este tramo…")}</div>{/if}
         </div>
         <div class="under" bind:clientHeight={barH}>
-          {#if converted}
-            <p class="note" role="note">{$t("Vista previa recodificada")}<InfoTip text={$t(WHY_PREVIEW)} /></p>
+          {#if noteOpen}
+            <p class="note" role="note">{$t("Vista previa")}<InfoTip text={$t(WHY_PREVIEW)} /><button class="nclose" on:click={closePreviewNote} aria-label={$t("Pechar")} title={$t("Pechar")}><Icon name="close" size={12} /></button></p>
           {/if}
           <div class="ctl">
             <button class="btn icon" on:click={toggle} aria-label={playing ? $t("Pausa") : $t("Reproducir")} title={`${playing ? $t("Pausa") : $t("Reproducir")} (${$t("Espazo")})`}><Icon name={playing ? "pause" : "play"} size={15} /></button>
@@ -786,8 +794,8 @@
         <button class="btn icon ghost" on:click={() => (muted = !muted)} aria-label={$t("Silenciar")} title={`${$t("Silenciar")} (M)`}><Icon name={muted || vol === 0 ? "mute" : "volume"} size={15} /></button>
         <input class="vol" type="range" min="0" max="1" step="0.01" bind:value={vol} on:input={() => (muted = false)} aria-label={$t("Volume")} title={`${$t("Volume")}: ${Math.round(vol * 100)} %`} />
       </div>
-      {#if converted}
-        <p class="note audionote" role="note">{$t("Vista previa recodificada")}<InfoTip text={$t(WHY_PREVIEW)} /></p>
+      {#if noteOpen}
+        <p class="note audionote" role="note">{$t("Vista previa")}<InfoTip text={$t(WHY_PREVIEW)} /><button class="nclose" on:click={closePreviewNote} aria-label={$t("Pechar")} title={$t("Pechar")}><Icon name="close" size={12} /></button></p>
       {/if}
       <audio bind:this={el} crossorigin="anonymous" src={url} on:error={() => prepare()} on:timeupdate={tick} on:seeked={tick} on:loadedmetadata={onMeta} on:play={() => (playing = true)} on:pause={() => (playing = false)} on:ended={() => (playing = false)}></audio>
     </div>
@@ -812,6 +820,8 @@
   .indet { width: min(280px, 70%); height: 5px; border-radius: 99px; background: var(--bg-hover); overflow: hidden; position: relative; }
   .indet span { position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 99px; background: var(--accent); animation: vai 1.2s ease-in-out infinite alternate; }
   @keyframes vai { from { transform: translateX(0); } to { transform: translateX(150%); } }
+  .nclose { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; background: none; border: none; border-radius: var(--radius-sm); color: var(--text-faint); }
+  .nclose:hover { background: var(--bg-hover); color: var(--text); }
   .note { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.45rem; font-size: var(--fs-xs); color: var(--text-muted); }
   .under { padding: 0.7rem 1rem 0.6rem max(1rem, var(--dock-gap, 0px)); background: var(--bg-rail); border-top: 1px solid var(--border); }
   .audio { display: flex; flex-direction: column; gap: 0.9rem; align-items: stretch; padding: 2rem; width: min(820px, 100%); }

@@ -20,7 +20,7 @@ pub fn whisper_path() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("TRASNO_WHISPER_PATH").map(PathBuf::from).filter(|p| p.is_file()) {
         return Some(p);
     }
-    which::which("whisper-cli").ok().or_else(own)
+    crate::syspath::which("whisper-cli").or_else(own)
 }
 
 pub fn is_available() -> bool {

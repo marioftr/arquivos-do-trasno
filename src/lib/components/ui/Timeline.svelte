@@ -115,7 +115,8 @@
   .cut { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(10, 10, 14, 0.7) 0 6px, rgba(10, 10, 14, 0.55) 6px 12px); pointer-events: none; }
   .keep { position: absolute; top: 0; bottom: 0; border-top: 2px solid var(--accent); border-bottom: 2px solid var(--accent); pointer-events: none; }
   .hover { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text-muted); opacity: 0.6; pointer-events: none; }
-  .hover .tag { left: 50%; transform: translateX(-50%); top: calc(100% + 2px); bottom: auto; }
+  /* Arriba da barra: debaixo quedaría tapado pola barra inferior do programa. */
+  .hover .tag { left: 50%; transform: translateX(-50%); bottom: calc(100% + 5px); z-index: 2; }
   .head { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); box-shadow: 0 0 0 1px var(--bg); pointer-events: none; }
   .handle { position: absolute; top: -4px; bottom: -4px; width: 14px; margin-left: -7px; cursor: ew-resize; display: flex; justify-content: center; }
   .handle::before { content: ""; width: 4px; height: 100%; border-radius: 2px; background: var(--accent); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); }
