@@ -9,11 +9,11 @@
   import type { FileEntry } from "../../files";
   import { t, tr } from "../../i18n";
   import { createForm, useForm } from "../../forms";
-  import { createJob } from "../../job";
+  import { createJob, runPool } from "../../job";
   import { workersFor } from "../../settings";
   import { targetsForCategory, OFFICE_EXTS, officeTextTargets, PDF_TO_DOC, withExtension, fileNameOf, formatBytes, AUDIO_TARGETS, CLIP_TARGETS, TRASNO, fallo, listo, firstFrameNotice } from "../../formats";
   import LockNote from "../ui/LockNote.svelte";
-  import { samePath, askPath, askDir } from "./shared";
+  import { samePath, askPath, askDir, batchName } from "./shared";
   import Icon from "../Icon.svelte";
   import Slider from "../ui/Slider.svelte";
   import NumberField from "../ui/NumberField.svelte";
@@ -26,6 +26,7 @@
   import Levels from "../ui/Levels.svelte";
   import { NO_ALPHA, rgbOf, anyTransparent, backdrop, cssOf, type Bg } from "../../transparency";
   import JobStatus from "../ui/JobStatus.svelte";
+  import BatchName from "../ui/BatchName.svelte";
 
   export let selection: FileEntry[];
   export let category: Category;
@@ -68,6 +69,7 @@
     clipQuality: 75,
     keepMeta: true,
     keepGps: true,
+    nameTpl: "{nome}",
   }, undefined, "convert|" + selection.map((f) => f.path).join("|"));
   onMount(() => useForm(form));
   $: if (forcedTarget && $form.targetExt !== forcedTarget) form.update((f) => ({ ...f, targetExt: forcedTarget }));
@@ -166,35 +168,39 @@
     const dir = await askDir(selection[0].path);
     if (!dir) return;
     const ext = $form.targetExt;
-    results = selection.map((f) => ({ name: f.name, state: "agarda" }));
-    job.busy.set(true);
-    job.text.set(tr(TRASNO.convertendo));
+    const tpl = $form.nameTpl;
+    const list = [...selection];
+    results = list.map((f) => ({ name: f.name, state: "agarda" }));
     job.clear();
-    let cursor = 0;
-    const worker = async () => {
-      while (cursor < selection.length) {
-        const i = cursor++;
-        const f = selection[i];
-        try {
-          const dot = f.name.lastIndexOf(".");
-          const base = dot > 0 ? f.name.slice(0, dot) : f.name;
-          // Mesmo formato (p. ex. comprimir un JPG): outro nome, nunca o orixinal.
-          const out = await join(dir, ext === f.ext ? `${base}-trasno.${ext}` : `${base}.${ext}`);
-          if (samePath(out, f.path)) throw new Error(tr("Coincidiría co ficheiro orixinal."));
-          const r = await convertOne(f, out, false);
-          results[i] = { name: f.name, state: "feito", text: f.size ? `${formatBytes(f.size)} → ${formatBytes(r.bytes_written)}` : formatBytes(r.bytes_written) };
-        } catch (e) {
-          results[i] = { name: f.name, state: "erro", text: errText(e) };
-        }
-        results = results;
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(workersFor(MAX_CONCURRENT, category === "video"), selection.length) }, worker));
-    const bad = results.filter((r) => r.state === "erro").length;
-    job.say(!bad, bad
-      ? tr("Vaites! {bad} de {total} {total:ficheiro|ficheiros} {bad:escapóuseme|escapáronseme}.", { bad, total: selection.length })
-      : tr("Feito! Gardei os {n} {n:ficheiro|ficheiros} en {dir} sen perder nin un.", { n: selection.length, dir: fileNameOf(dir) }));
-    job.busy.set(false);
+    await job.run(
+      TRASNO.convertendo,
+      fallo("convertendo"),
+      async () => {
+        await runPool(
+          list.length,
+          workersFor(MAX_CONCURRENT, category === "video"),
+          async (i) => {
+            const f = list[i];
+            let name = batchName(tpl, f, i, list.length);
+            // Mesmo formato (p. ex. comprimir un JPG): outro nome, nunca o orixinal.
+            if (samePath(await join(dir, `${name}.${ext}`), f.path)) name += "-trasno";
+            const out = await engine.uniquePath(await join(dir, `${name}.${ext}`));
+            const r = await convertOne(f, out, false);
+            results[i] = { name: f.name, state: "feito", text: f.size ? `${formatBytes(f.size)} → ${formatBytes(r.bytes_written)}` : formatBytes(r.bytes_written) };
+            results = results;
+          },
+          (i, e) => {
+            results[i] = { name: list[i].name, state: "erro", text: errText(e) };
+            results = results;
+          },
+        );
+        const bad = results.filter((r) => r.state === "erro").length;
+        if (bad) throw new Error(tr("{bad} de {total} {total:ficheiro|ficheiros} non {bad:saíu|saíron}. Na lista de abaixo ves cales.", { bad, total: list.length }));
+        return tr("Feito! Gardei os {n} {n:ficheiro|ficheiros} en {dir} sen perder nin un.", { n: list.length, dir: fileNameOf(dir) });
+      },
+      tr("{n} {n:ficheiro|ficheiros}", { n: list.length }),
+      list.map((f) => f.path),
+    );
   }
 </script>
 
@@ -261,6 +267,7 @@
   </div>
 
   {#if multi}
+    <BatchName bind:value={$form.nameTpl} files={selection} ext={() => $form.targetExt} disabled={$busy} />
     <button class="btn primary block" on:click={convertBatch} disabled={$busy || !$form.targetExt}>
       {$t("Converter {n} {n:ficheiro|ficheiros}", { n: selection.length })}
     </button>

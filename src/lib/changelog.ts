@@ -20,6 +20,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.5.1",
+    date: "2026-12-29",
+    title: { gl: "Discos, lotes e lista de ficheiros", es: "Discos, lotes y lista de archivos", en: "Discs, batches and file list" },
+    changes: [
+      { kind: "new", gl: "Copiar un disco: CD de audio, DVD e discos de datos a ficheiros dixitais.", es: "Copiar un disco: CD de audio, DVD y discos de datos a archivos digitales.", en: "Copy a disc: audio CDs, DVDs and data discs to digital files." },
+      { kind: "new", gl: "Os lotes saen nos procesos e deixan elixir o nome dos resultados.", es: "Los lotes salen en los procesos y dejan elegir el nombre de los resultados.", en: "Batches show in Processes and let you choose the output names." },
+      { kind: "better", gl: "As caixas da lista só aparecen ao seleccionar varios ficheiros.", es: "Las casillas de la lista solo aparecen al seleccionar varios archivos.", en: "List checkboxes only show when you select several files." },
+      { kind: "better", gl: "Os perfís de vídeo usan a GPU e lembran o último que escolliches.", es: "Los perfiles de vídeo usan la GPU y recuerdan el último que elegiste.", en: "Video profiles use the GPU and remember the last one you picked." },
+      { kind: "better", gl: "Escribir texto en PDF vai todo en Marcas, vendo o resultado no visor.", es: "Escribir texto en PDF va todo en Marcas, viendo el resultado en el visor.", en: "Writing text in PDFs is all in Marks, with a live view." },
+      { kind: "fixed", gl: "Quitar un ficheiro da lista solta o disco ou USB para poder expulsalo.", es: "Quitar un archivo de la lista suelta el disco o USB para poder expulsarlo.", en: "Removing a file from the list frees its disc or USB drive to eject." },
+    ],
+  },
+  {
     version: "0.4.3",
     date: "2026-12-24",
     title: { gl: "Instalador en galego e arranxos", es: "Instalador en gallego y arreglos", en: "Galician installer and fixes" },

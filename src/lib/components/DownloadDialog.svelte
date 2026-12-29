@@ -251,6 +251,7 @@
         return `${listo()} ${r.name}\n${formatBytes(r.bytes_written)}`;
       },
       title,
+      [],
     );
     if (paths.length) await addPaths(paths);
   }
@@ -282,6 +283,7 @@
         return text;
       },
       title,
+      [],
     );
     if (paths.length) await addPaths(paths);
   }

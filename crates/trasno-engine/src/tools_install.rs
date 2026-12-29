@@ -16,6 +16,8 @@ use std::time::Duration;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
     Ffmpeg,
+    /// FFmpeg completo (con lectura de DVD): só para os discos.
+    FfmpegFull,
     MkvToolNix,
     /// whisper.cpp (`whisper-cli`): transcrición de audio.
     Whisper,
@@ -27,6 +29,7 @@ impl Tool {
     pub fn parse(s: &str) -> Option<Tool> {
         match s {
             "ffmpeg" => Some(Tool::Ffmpeg),
+            "ffmpeg-full" | "ffmpegfull" => Some(Tool::FfmpegFull),
             "mkvmerge" | "mkvtoolnix" => Some(Tool::MkvToolNix),
             "whisper" | "whisper-cli" => Some(Tool::Whisper),
             "ytdlp" | "yt-dlp" => Some(Tool::YtDlp),
@@ -36,6 +39,7 @@ impl Tool {
     fn dir_name(self) -> &'static str {
         match self {
             Tool::Ffmpeg => "ffmpeg",
+            Tool::FfmpegFull => "ffmpeg-full",
             Tool::MkvToolNix => "mkvtoolnix",
             Tool::Whisper => "whisper",
             Tool::YtDlp => "yt-dlp",
@@ -44,7 +48,7 @@ impl Tool {
     /// O executable principal do paquete.
     pub fn exe(self) -> &'static str {
         match self {
-            Tool::Ffmpeg => "ffmpeg.exe",
+            Tool::Ffmpeg | Tool::FfmpegFull => "ffmpeg.exe",
             Tool::MkvToolNix => "mkvmerge.exe",
             Tool::Whisper => "whisper-cli.exe",
             Tool::YtDlp => "yt-dlp.exe",
@@ -155,6 +159,10 @@ fn sources(a: &ureq::Agent, tool: Tool) -> Result<(String, Checksum)> {
         Tool::Ffmpeg => {
             let zip = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip".to_string();
             Ok((zip.clone(), Checksum::File(format!("{zip}.sha256"))))
+        }
+        Tool::FfmpegFull => {
+            let seven = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-full.7z".to_string();
+            Ok((seven.clone(), Checksum::File(format!("{seven}.sha256"))))
         }
         Tool::MkvToolNix => {
             let version = a
@@ -550,6 +558,13 @@ fn extract_7z(path: &Path, dest: &Path, progress: &dyn Fn(Phase, f64), cancelled
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn o_ffmpeg_completo_e_unha_extension_propia() {
+        assert_eq!(Tool::parse("ffmpeg-full"), Some(Tool::FfmpegFull));
+        assert_eq!(Tool::parse("ffmpegfull"), Some(Tool::FfmpegFull));
+        assert_ne!(Tool::parse("ffmpeg"), Some(Tool::FfmpegFull));
+    }
 
     #[test]
     fn le_o_hash_de_ficheiros_sha256() {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
-  import { files, activePath, checked, toggleChecked, setChecked, removeFile, moveFile, moveFileTo, checkRange, removeChecked, undoRemove } from "../files";
+  import { files, activePath, checked, selecting, toggleChecked, setChecked, removeFile, moveFile, moveFileTo, checkRange, removeChecked, undoRemove } from "../files";
   import { formatBytes } from "../formats";
   import { t } from "../i18n";
   import { revealInFolder, type Category } from "../engine";
@@ -19,6 +19,14 @@
   };
 
   $: allChecked = $files.length > 0 && $checked.size === $files.length;
+  // As caixas só se ven no modo «seleccionar varios» (ou se hai ficheiros marcados, p. ex. da última vez).
+  $: showChecks = $selecting || $checked.size > 0;
+  function toggleSelecting() {
+    if (showChecks) {
+      setChecked([]);
+      selecting.set(false);
+    } else selecting.set(true);
+  }
   $: activeIndex = $files.findIndex((f) => f.path === $activePath);
   $: if (activeIndex >= 0 && box) reveal(activeIndex);
 
@@ -42,11 +50,15 @@
   function click(e: MouseEvent, i: number) {
     const path = $files[i].path;
     if (e.shiftKey && anchor >= 0) {
+      selecting.set(true);
       checkRange(anchor, i);
     } else if (e.ctrlKey || e.metaKey) {
+      selecting.set(true);
       toggleChecked(path);
       anchor = i;
     } else {
+      // No modo de seleccionar varios, un clic marca ou desmarca; fóra del, só abre o ficheiro.
+      if (showChecks) toggleChecked(path);
       anchor = i;
     }
     activePath.set(path);
@@ -69,9 +81,11 @@
     else if (e.key === "Home") go(0);
     else if (e.key === "End") go(n - 1);
     else if (e.key === " " && activeIndex >= 0) {
+      selecting.set(true);
       toggleChecked($files[activeIndex].path);
       e.preventDefault();
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+      selecting.set(true);
       setChecked($files.map((f) => f.path));
       e.preventDefault();
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
@@ -131,13 +145,18 @@
 <div class="list" data-filelist>
   <div class="head">
     <span class="titulo">{$t("Ficheiros")}<span class="muted cnt">&nbsp;·&nbsp;{$files.length}</span></span>
-    <button class="btn" on:click={onAdd}><Icon name="plus" size={14} /> {$t("Engadir")}</button>
+    <span class="hact">
+      {#if $files.length > 1 || showChecks}
+        <button class="ib tog" class:on={showChecks} on:click={toggleSelecting} aria-pressed={showChecks} title={showChecks ? $t("Deixar de seleccionar") : $t("Seleccionar varios ficheiros")} aria-label={showChecks ? $t("Deixar de seleccionar") : $t("Seleccionar varios ficheiros")} data-testid="select-toggle"><Icon name="checks" size={16} /></button>
+      {/if}
+      <button class="btn" on:click={onAdd}><Icon name="plus" size={14} /> {$t("Engadir")}</button>
+    </span>
   </div>
-  {#if $checked.size}
+  {#if showChecks}
     <div class="sel" role="toolbar" aria-label={$t("Ficheiros marcados")}>
-      <span class="sc">{$t("{n} {n:marcado|marcados}", { n: $checked.size })}</span>
+      <span class="sc">{$checked.size ? $t("{n} {n:marcado|marcados}", { n: $checked.size }) : $t("Marca os ficheiros para traballar con eles á vez")}</span>
       <span class="hact">
-        <button class="ib" on:click={() => setChecked($files.map((f) => f.path))} disabled={allChecked} title={$t("Marcar todo")} aria-label={$t("Marcar todo")}><Icon name="checks" size={16} /></button>
+        <button class="ib" on:click={() => setChecked($files.map((f) => f.path))} disabled={allChecked} title={$t("Marcar todo")} aria-label={$t("Marcar todo")}><Icon name="check" size={16} /></button>
         <button class="ib" on:click={() => setChecked([])} title={$t("Desmarcar todo")} aria-label={$t("Desmarcar todo")}><Icon name="square" size={16} /></button>
         <button class="ib danger" on:click={removeChecked} title={$t("Quitar marcados da lista")} aria-label={$t("Quitar marcados da lista")}><Icon name="trash" size={16} /></button>
       </span>
@@ -160,13 +179,15 @@
         on:contextmenu={(e) => ctx(e, i)}
       >
         <span class="grip" on:pointerdown={(e) => pdown(e, i)} on:pointermove={pmove} on:pointerup={pup} on:pointercancel={pup} role="presentation" title={$t("Arrastra para mover")}>⠿</span>
-        <input
-          type="checkbox"
-          checked={$checked.has(f.path)}
-          on:change={() => toggleChecked(f.path)}
-          aria-label={$t("Marcar {name}", { name: f.name })}
-          title={$t("Marcar para traballar con varios ficheiros á vez")}
-        />
+        {#if showChecks}
+          <input
+            type="checkbox"
+            checked={$checked.has(f.path)}
+            on:change={() => toggleChecked(f.path)}
+            aria-label={$t("Marcar {name}", { name: f.name })}
+            title={$t("Marcar para traballar con varios ficheiros á vez")}
+          />
+        {/if}
         <button class="row" tabindex="-1" on:click={(e) => click(e, i)} title={f.path}>
           <Icon name={ICONS[f.category]} size={16} />
           <span class="info">
@@ -193,7 +214,7 @@
   <div class="ctxmenu" style={`left:${menu.x}px;top:${menu.y}px`} role="menu">
     <button role="menuitem" on:click={() => { revealInFolder(f.path); closeMenu(); }}><Icon name="folder" size={14} /> {$t("Amosar no cartafol")}</button>
     <button role="menuitem" on:click={() => { copyPath(f.path); closeMenu(); }}><Icon name="copy" size={14} /> {$t("Copiar ruta")}</button>
-    <button role="menuitem" on:click={() => { toggleChecked(f.path); closeMenu(); }}><Icon name="check" size={14} /> {$checked.has(f.path) ? $t("Desmarcar") : $t("Marcar")}</button>
+    <button role="menuitem" on:click={() => { selecting.set(true); toggleChecked(f.path); closeMenu(); }}><Icon name="check" size={14} /> {$checked.has(f.path) ? $t("Desmarcar") : $t("Marcar")}</button>
     <hr />
     <button role="menuitem" on:click={() => { removeFile(f.path); closeMenu(); }}><Icon name="close" size={14} /> {$t("Quitar da lista")}</button>
   </div>
@@ -236,6 +257,7 @@
   .ib:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
   .ib.danger:hover:not(:disabled) { color: var(--accent-video); }
   .ib:disabled { opacity: 0.35; cursor: default; }
+  .ib.tog.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
   input[type="checkbox"] { flex-shrink: 0; }
   .ctxmenu { position: fixed; z-index: 70; min-width: 12.5rem; padding: 0.25rem; background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); display: flex; flex-direction: column; }
   .ctxmenu button { display: flex; align-items: center; gap: 0.6rem; background: none; border: none; color: var(--text); text-align: left; padding: 0.45rem 0.6rem; border-radius: 5px; font-size: var(--fs-md); }

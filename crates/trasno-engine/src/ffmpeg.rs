@@ -163,21 +163,43 @@ pub fn cancel_current() -> bool {
     }
     let mut any = false;
     for pid in pids {
-        let mut cmd;
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd = Command::new("taskkill");
-            cmd.args(["/PID", &pid.to_string(), "/T", "/F"]).creation_flags(0x0800_0000);
-        }
-        #[cfg(not(windows))]
-        {
-            cmd = Command::new("kill");
-            cmd.args(["-9", &pid.to_string()]);
-        }
-        any |= cmd.output().is_ok();
+        any |= kill_tree(pid);
     }
     any
+}
+
+/// Mata un proceso e os seus fillos.
+fn kill_tree(pid: u32) -> bool {
+    let mut cmd;
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd = Command::new("taskkill");
+        cmd.args(["/PID", &pid.to_string(), "/T", "/F"]).creation_flags(0x0800_0000);
+    }
+    #[cfg(not(windows))]
+    {
+        cmd = Command::new("kill");
+        cmd.args(["-9", &pid.to_string()]);
+    }
+    cmd.output().is_ok()
+}
+
+/// Procesos ffmpeg de fondo (vistas previas...) co que levan na liña de ordes, para poder soltar un ficheiro que xa non se quere.
+static BG_CHILDREN: std::sync::Mutex<Vec<(u32, Vec<String>)>> = std::sync::Mutex::new(Vec::new());
+fn norm(p: &str) -> String {
+    p.replace('/', "\\").to_lowercase()
+}
+
+/// Para todo o que estea lendo `path` en segundo plano (a vista previa dun vídeo que se quita da lista, p. ex.), para que o disco ou
+/// o USB se poida soltar. Non toca os traballos do usuario: eses cancélanse co seu botón. Devolve cantos procesos matou.
+pub fn release_path(path: &Path) -> usize {
+    let want = norm(&path.to_string_lossy());
+    let pids: Vec<u32> = BG_CHILDREN.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|(_, a)| a.iter().any(|x| norm(x) == want)).map(|(p, _)| *p).collect();
+    for pid in &pids {
+        kill_tree(*pid);
+    }
+    pids.len()
 }
 
 /// Quen recibe o avance (0 a 1) do ffmpeg que estea a traballar.
@@ -223,7 +245,7 @@ fn parse_clock(s: &str) -> Option<f64> {
 }
 
 /// Executa ffmpeg lendo o seu avance (`-progress`) para informar de canto leva feito.
-fn run_ffmpeg_with_progress(bin: PathBuf, args: &[std::ffi::OsString], sink: Option<ProgressSink>) -> Result<Output> {
+fn run_ffmpeg_with_progress(bin: PathBuf, args: &[std::ffi::OsString], sink: Option<ProgressSink>, path_prefix: Option<&Path>) -> Result<Output> {
     let bg = is_background();
     if !bg && CANCELLED.load(std::sync::atomic::Ordering::SeqCst) {
         return Err(EngineError::Cancelled);
@@ -232,6 +254,9 @@ fn run_ffmpeg_with_progress(bin: PathBuf, args: &[std::ffi::OsString], sink: Opt
     use std::process::Stdio;
     let mut cmd = Command::new(bin);
     hide_console(&mut cmd);
+    if let Some(dir) = path_prefix {
+        cmd.env("PATH", prepend_path(dir));
+    }
     let mut child = cmd
         .args(["-hide_banner", "-nostdin", "-y", "-nostats", "-progress", "pipe:1"])
         .args(args)
@@ -240,7 +265,9 @@ fn run_ffmpeg_with_progress(bin: PathBuf, args: &[std::ffi::OsString], sink: Opt
         .spawn()
         .map_err(EngineError::Io)?;
     let child_id = child.id();
-    if !bg {
+    if bg {
+        BG_CHILDREN.lock().unwrap_or_else(|e| e.into_inner()).push((child_id, args.iter().map(|a| a.to_string_lossy().to_string()).collect()));
+    } else {
         CHILDREN.lock().unwrap_or_else(|e| e.into_inner()).push(child_id);
         // Se se pausou o traballo mentres un lote arranca outro ficheiro, este nace en pausa.
         if PAUSED.load(std::sync::atomic::Ordering::SeqCst) {
@@ -284,7 +311,9 @@ fn run_ffmpeg_with_progress(bin: PathBuf, args: &[std::ffi::OsString], sink: Opt
     }
     let status = child.wait().map_err(EngineError::Io)?;
     let stderr = err_thread.join().unwrap_or_default();
-    if !bg {
+    if bg {
+        BG_CHILDREN.lock().unwrap_or_else(|e| e.into_inner()).retain(|(p, _)| *p != child_id);
+    } else {
         let id = child_id;
         CHILDREN.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| *p != id);
     }
@@ -436,10 +465,91 @@ pub(crate) fn run_external_watch(mut cmd: Command, timeout: std::time::Duration,
     Ok(External { code: status.code(), stdout, stderr })
 }
 
+/// Se o traballo está en pausa (os lectores de discos agardan aquí en vez de seguir lendo).
+pub(crate) fn is_paused() -> bool {
+    PAUSED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Executa `bin` (un ffmpeg) dándolle a súa entrada estándar a `feed`: así se lle pasa o son sen comprimir que se le dun CD sen
+/// gardalo antes nun ficheiro temporal. O proceso conta como un traballo máis (Pausa e Cancelar chéganlle). O avance dállo `feed`
+/// a quen corresponda con `report_progress`.
+pub(crate) fn run_fed(
+    bin: &Path,
+    args: &[std::ffi::OsString],
+    path_prefix: Option<&Path>,
+    feed: impl FnOnce(&mut std::process::ChildStdin) -> Result<()>,
+) -> Result<Output> {
+    use std::io::Read;
+    use std::process::Stdio;
+    let bg = is_background();
+    if !bg && CANCELLED.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err(EngineError::Cancelled);
+    }
+    let mut cmd = Command::new(bin);
+    hide_console(&mut cmd);
+    if let Some(dir) = path_prefix {
+        cmd.env("PATH", prepend_path(dir));
+    }
+    let mut child = cmd
+        .args(["-hide_banner", "-y", "-nostats", "-loglevel", "warning"])
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(EngineError::Io)?;
+    let id = child.id();
+    if !bg {
+        CHILDREN.lock().unwrap_or_else(|e| e.into_inner()).push(id);
+        if PAUSED.load(std::sync::atomic::Ordering::SeqCst) {
+            suspend_process(id, true);
+        }
+    }
+    let mut stderr = child.stderr.take().expect("stderr");
+    let err_thread = std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = stderr.read_to_string(&mut text);
+        text
+    });
+    let mut stdin = child.stdin.take().expect("stdin");
+    let fed = feed(&mut stdin);
+    drop(stdin);
+    let status = child.wait().map_err(EngineError::Io)?;
+    let stderr = err_thread.join().unwrap_or_default();
+    if !bg {
+        CHILDREN.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| *p != id);
+        if CANCELLED.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(EngineError::Cancelled);
+        }
+    }
+    // Se ffmpeg morreu antes de tempo, a tubaría rompe: o que importa é o seu erro, non o de escribir nela.
+    match fed {
+        Err(EngineError::Io(e)) if e.kind() == std::io::ErrorKind::BrokenPipe && !status.success() => {}
+        Err(e) => return Err(e),
+        Ok(()) => {}
+    }
+    Ok(Output { status, stdout: Vec::new(), stderr: stderr.into_bytes() })
+}
+
+/// O PATH co cartafol `dir` diante: así un programa lanzado (ffmpeg) atopa as bibliotecas que hai nese cartafol (libdvdcss).
+pub(crate) fn prepend_path(dir: &Path) -> std::ffi::OsString {
+    let mut paths = vec![dir.to_path_buf()];
+    if let Some(p) = std::env::var_os("PATH") {
+        paths.extend(std::env::split_paths(&p));
+    }
+    std::env::join_paths(paths).unwrap_or_default()
+}
+
 pub(crate) fn run_ffmpeg(args: &[std::ffi::OsString]) -> Result<Output> {
     let bin = ffmpeg_path()?;
     let sink = if is_background() { None } else { SINK.lock().unwrap_or_else(|e| e.into_inner()).clone() };
-    run_ffmpeg_with_progress(bin, args, sink)
+    run_ffmpeg_with_progress(bin, args, sink, None)
+}
+
+/// Como `run_ffmpeg`, pero cun ffmpeg concreto (o completo, para DVD) e cun cartafol de bibliotecas diante no PATH (libdvdcss).
+pub(crate) fn run_ffmpeg_with(bin: &Path, args: &[std::ffi::OsString], path_prefix: Option<&Path>) -> Result<Output> {
+    let sink = if is_background() { None } else { SINK.lock().unwrap_or_else(|e| e.into_inner()).clone() };
+    run_ffmpeg_with_progress(bin.to_path_buf(), args, sink, path_prefix)
 }
 
 pub(crate) fn check_success(output: &Output) -> Result<()> {

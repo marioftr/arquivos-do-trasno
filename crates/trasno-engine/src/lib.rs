@@ -20,6 +20,7 @@ pub mod audiobook;
 pub mod clipboard;
 pub mod compress;
 pub mod cutout;
+pub mod disc;
 pub mod ebook;
 pub mod comic;
 pub mod edit_plan;

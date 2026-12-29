@@ -8,6 +8,7 @@ mod audiolibros;
 mod battery;
 mod battery2;
 mod codificadores;
+mod disc;
 mod edit_plan;
 mod extras;
 mod icons;

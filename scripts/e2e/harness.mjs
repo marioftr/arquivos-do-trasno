@@ -217,6 +217,15 @@ export async function launch({ tessdata = false, noOffice = false } = {}) {
       if (r !== 'ok') throw new Error(r);
       await sleep(250);
     },
+    /** Acende o modo de seleccionar varios da lista de ficheiros (as caixas están agochadas ata entón; se hai menos de dous ficheiros non fai nada). */
+    async selectMode() {
+      const on = await ev(`document.querySelector('[data-testid=select-toggle]')?.getAttribute('aria-pressed')`);
+      if (on === "false") {
+        await ev(`document.querySelector('[data-testid=select-toggle]').click()`);
+        await sleep(250);
+      }
+      // Con menos de dous ficheiros non hai botón: o único ficheiro xa é a selección.
+    },
     /** Mete un ficheiro como se se soltase sobre a ventá. */
     async open(file) {
       await ev(`window.__TAURI_INTERNALS__.invoke('plugin:event|emit', {event:'tauri://drag-drop', payload:{type:'drop', paths:[${JSON.stringify(file)}], position:{x:300,y:300}}})`);

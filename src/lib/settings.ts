@@ -107,6 +107,8 @@ function persistedText(key: string) {
   return store;
 }
 export const outputFolder = persistedText("arquivos-do-trasno.output-folder");
+/** O último perfil de saída de vídeo que se elixiu: os vídeos novos arrancan con el, así non hai que elixilo cada vez. */
+export const lastVideoProfile = persistedText("arquivos-do-trasno.ultimo-perfil-video");
 
 /** Ficheiros que se tratan á vez nun lote, por separado para imaxes (e audio e documentos) e para vídeos: «auto» deixa o que mellor vai a cada ferramenta. */
 export const BATCH_PARALLEL = ["auto", "1", "2", "3", "4"] as const;
@@ -129,9 +131,11 @@ export const workersFor = (auto: number, video = false): number => {
 };
 
 /** Que xanela modal está aberta: o centro (procesos, axustes, novidades, créditos) ou o buscador de accións. */
-export const dialog = writable<"hub" | "palette" | "download" | null>(null);
+export const dialog = writable<"hub" | "palette" | "download" | "disc" | null>(null);
 /** Ligazón que traía o portapapeis: Descargar por ligazón colleaa ao abrirse. */
 export const pastedLink = writable("");
+/** O disco (unidade, ISO, CUE ou cartafol) que se acaba de soltar na app: Discos ábrese xa con el. */
+export const discSource = writable("");
 /** Que pestana abre a xanela de descargas: ligazóns (yt-dlp) ou torrents. */
 export const downloadTab = writable<"link" | "torrent">("link");
 /** O titorial: na primeira execución sae primeiro a benvida («welcome») e, se a persoa quere, os pasos; desde Axustes vai directo aos pasos. */

@@ -13,6 +13,7 @@
   import Segmented from "./ui/Segmented.svelte";
   import ThemePicker from "./ui/ThemePicker.svelte";
   import Toggle from "./ui/Toggle.svelte";
+  import { rememberFiles } from "../files";
   import InfoTip from "./ui/InfoTip.svelte";
   import IconSelect from "./ui/IconSelect.svelte";
   import { tipsOn, trasnoClick, CLICK_ITEMS, type ClickAction } from "../agent";
@@ -83,6 +84,11 @@
       <span class="lab">{$t("Ao premer o trasno")}<InfoTip text={$t("Que ocorre ao premer directamente o trasno da barra inferior.")} /></span>
       <IconSelect label={$t("Ao premer o trasno")} options={CLICK_ITEMS.map((c) => ({ value: c.id, label: $t(c.action), icon: c.icon }))} bind:value={clickV} />
     </div>
+  </section>
+
+  <section>
+    <h3>{$t("Ficheiros")}</h3>
+    <Toggle label={$t("Lembrar a lista ao pechar")} bind:checked={$rememberFiles} hint={$t("Ao abrir, volven os ficheiros da última vez. Apagado, a lista empeza baleira e non queda nada de discos ou USB que xa non teñas.")} />
   </section>
 
   <section>

@@ -6,9 +6,10 @@ import { writable, get, type Writable } from "svelte/store";
 import { tr } from "./i18n";
 import { errText, isCancelled, missingToolOf, outputHook } from "./errors";
 import { requestTool } from "./toolinstall";
-import { beginJob } from "./engine";
+import { beginJob, cancelJob } from "./engine";
+import { ask } from "@tauri-apps/plugin-dialog";
 import { track, refreshProcs, type Tracker } from "./procs";
-import { files, activePath } from "./files";
+import { files, activePath, checked, removeGuard } from "./files";
 import { noteAction, liveProgress, trasnoSay, jobEnd, trasnoDone } from "./agent";
 
 export interface Job {
@@ -16,8 +17,11 @@ export interface Job {
   text: Writable<string>;
   /** Avance real (0 a 1) cando o motor o dá; `null` se non se sabe. */
   progress: Writable<number | null>;
-  /** `title`: nome co que queda o traballo nos procesos e no historial (por defecto, o ficheiro aberto). */
-  run: (working: string, fail: string, job: () => Promise<string | void>, title?: string) => Promise<void>;
+  /**
+   * `title`: nome co que queda o traballo nos procesos e no historial (por defecto, o ficheiro aberto).
+   * `paths`: ficheiros que usa o traballo (por defecto, os marcados ou, se non hai, o aberto): se se quitan da lista, avísase e cancélase.
+   */
+  run: (working: string, fail: string, job: () => Promise<string | void>, title?: string, paths?: string[]) => Promise<void>;
   say: (ok: boolean, text: string) => void;
   clear: () => void;
 }
@@ -63,6 +67,27 @@ const nextInQueue = () => {
   publish();
 };
 
+// ---- que ficheiros está a usar cada traballo (en marcha ou na cola): para non quitar da lista, sen avisar, un ficheiro co que se está traballando
+const usage = new Map<string, { title: string; paths: string[]; running: boolean }>();
+const norm = (p: string) => p.replace(/\//g, "\\").toLowerCase();
+
+removeGuard.fn = async (paths) => {
+  const gone = new Set(paths.map(norm));
+  const hits = [...usage.entries()].filter(([, u]) => u.paths.some((p) => gone.has(norm(p))));
+  if (!hits.length) return true;
+  const inUse = new Set(hits.flatMap(([, u]) => u.paths.map(norm)).filter((p) => gone.has(p)));
+  const ok = await ask(
+    tr("{n} {n:ficheiro está|ficheiros están} a usarse en traballos en marcha («{job}»). Se {n:o|os} quitas da lista, {n:o traballo cancélase|os traballos cancélanse} e non quedará ningún ficheiro a medias.", { n: inUse.size, job: hits[0][1].title }),
+    { title: tr("Quitar da lista?"), kind: "warning", okLabel: tr("Quitar e cancelar"), cancelLabel: tr("Seguir") },
+  ).catch(() => false);
+  if (!ok) return false;
+  for (const [id, u] of hits) if (!u.running) dequeue(id);
+  if (hits.some(([, u]) => u.running)) await cancelJob().catch(() => false);
+  // Agárdase a que o traballo solte os ficheiros (rematar a súa limpeza leva un instante).
+  for (let i = 0; i < 50 && hits.some(([id]) => usage.has(id)); i++) await new Promise((r) => setTimeout(r, 100));
+  return true;
+};
+
 /** Traballos que rematan mal ou se cancelaron, para volver tentalos (só mentres a app está aberta). */
 export interface Retryable {
   id: string;
@@ -79,12 +104,53 @@ export function retry(id: string) {
   void r.again();
 }
 
+/** Lote en marcha: o avance do motor (que é do ficheiro actual) repártese entre todos os ficheiros. */
+let batch: { total: number; done: number; top: number } | null = null;
+
 /** Chámase cando chega un aviso de progreso do motor: vai ao traballo da app que estea en marcha. */
 export function reportProgress(f: number) {
   if (!active) return;
+  if (batch) {
+    // Con varios ficheiros á vez os avisos mestúranse: o total só sobe, nunca vai para atrás.
+    const v = Math.min(0.999, (batch.done + Math.min(1, Math.max(0, f))) / batch.total);
+    batch.top = Math.max(batch.top, v);
+    f = batch.top;
+  }
   active.progress.set(f);
   liveProgress.set(f);
   active.tracker.update({ progress: f });
+}
+
+/** Avance dun traballo de varios pasos que o motor non mide (p. ex. páxina a páxina): de 0 a 1. */
+export const stepProgress = (f: number) => reportProgress(f);
+
+/**
+ * Reparte `total` ficheiros entre `workers` obreiros (para dentro de `Job.run`, así o lote sae nos procesos, na cola, na barra de tarefas e se pode
+ * cancelar). `step` fai un ficheiro e lanza se falla: `failed` anota o erro e o lote segue cos demais. Se se cancela, non empeza ningún máis e
+ * lanza o erro de cancelación para que `run` o trate como tal.
+ */
+export async function runPool(total: number, workers: number, step: (i: number) => Promise<void>, failed: (i: number, e: unknown) => void): Promise<void> {
+  let cursor = 0;
+  let cancelled: unknown = null;
+  batch = { total, done: 0, top: 0 };
+  try {
+    const worker = async () => {
+      while (!cancelled && cursor < total) {
+        const i = cursor++;
+        try {
+          await step(i);
+        } catch (e) {
+          if (isCancelled(e)) cancelled = e;
+          else failed(i, e);
+        }
+        if (batch) batch.done++;
+      }
+    };
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(workers, total)) }, worker));
+  } finally {
+    batch = null;
+  }
+  if (cancelled) throw cancelled;
 }
 
 function addRetry(id: string, title: string, state: "error" | "cancelled", again: () => Promise<void>) {
@@ -99,13 +165,15 @@ export function createJob(): Job {
     busy,
     text,
     progress,
-    async run(working, fail, job, title) {
+    async run(working, fail, job, title, paths) {
       busy.set(true);
       progress.set(null);
       const current = get(files).find((f) => f.path === get(activePath));
       const name = title ?? current?.name;
       const queuedFirst = running;
       const tracker = track({ title: name ?? tr("Traballo"), subtitle: tr(working), source: "app", state: queuedFirst ? "queued" : "running" });
+      const marked = [...get(checked)];
+      usage.set(tracker.id, { title: name ?? tr("Traballo"), paths: paths ?? (marked.length ? marked : current ? [current.path] : []), running: !queuedFirst });
       if (queuedFirst) {
         // Outro traballo está en marcha: este agarda a súa vez, sen pisarlle a cancelación nin o avance.
         text.set(tr("Na cola: agardando a súa vez…"));
@@ -118,11 +186,14 @@ export function createJob(): Job {
           noteAction("O trasno quitou da cola o traballo de «{name}»", { name: name ?? "" });
           trasnoSay(tr("Quitei «{name}» da cola.", { name: name ?? "" }), "info", 6000);
           tracker.finish("cancelled");
+          usage.delete(tracker.id);
           busy.set(false);
           setTimeout(refreshProcs, 250);
           return;
         }
         tracker.start();
+        const u = usage.get(tracker.id);
+        if (u) u.running = true;
       }
       running = true;
       text.set(tr(working));
@@ -151,7 +222,7 @@ export function createJob(): Job {
           trasnoSay(tr("Traballo cancelado. Deixei todo ordenado, sen ficheiros a medias."), "info", 8000);
           noteAction("O trasno cancelou o traballo de «{name}»", { name: name ?? "" });
           tracker.finish("cancelled");
-          addRetry(tracker.id, name ?? tr("Traballo"), "cancelled", () => this.run(working, fail, job, title));
+          addRetry(tracker.id, name ?? tr("Traballo"), "cancelled", () => this.run(working, fail, job, title, paths));
           jobEnd.set({ kind: "cancelled", title: name ?? tr("Traballo"), at: Date.now() });
         } else {
           const missing = missingToolOf(e);
@@ -160,10 +231,11 @@ export function createJob(): Job {
           trasnoSay(full, "warn", 45000, undefined, { copy: full, notify: true });
           noteAction("O trasno tropezou co traballo de «{name}»", { name: name ?? "" }, undefined, `${tr(fail)}\n${errText(e)}`);
           tracker.finish("error", { detail: errText(e).slice(0, 200) });
-          if (!missing) addRetry(tracker.id, name ?? tr("Traballo"), "error", () => this.run(working, fail, job, title));
+          if (!missing) addRetry(tracker.id, name ?? tr("Traballo"), "error", () => this.run(working, fail, job, title, paths));
           jobEnd.set({ kind: "error", title: name ?? tr("Traballo"), at: Date.now() });
         }
       } finally {
+        usage.delete(tracker.id);
         active = null;
         outputHook.fn = null;
         progress.set(null);

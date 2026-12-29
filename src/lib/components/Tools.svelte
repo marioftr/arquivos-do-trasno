@@ -174,6 +174,7 @@
       case "convert": return [m("format", "Formatos"), m("tables", "Táboas")];
       case "pages": return [m("organize", "Ordenar"), m("extract", "Extraer"), m("split", "Dividir")];
       case "complete": return [m("form", "Formulario"), m("outline", "Índice"), m("attach", "Anexos")];
+      case "marks": return [m("text", "Texto"), m("watermark", "Marca de auga"), m("numbers", "Números"), m("image", "Firma / imaxe")];
       case "optimize": return [m("compress", "Comprimir"), m("repair", "Reparar")];
       default: return [];
     }
@@ -321,7 +322,7 @@
         {:else if current === "shape" && first}
           <PdfTransformSection file={first} />
         {:else if current === "marks" && first}
-          <PdfMarksSection file={first} />
+          <PdfMarksSection file={first} kind={mode as "watermark" | "numbers" | "text" | "image"} />
         {:else if current === "ocr" && first && category === "imaxe"}
           <ImageOcrSection file={first} />
         {:else if current === "ocr" && first}

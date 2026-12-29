@@ -159,6 +159,12 @@
   onDestroy(() => {
     cancelAnimationFrame(fadeRaf);
     dropAux();
+    // Solta o ficheiro: sen isto o navegador segue lendo do disco ata que o lixo se recolle, e un USB non se pode expulsar.
+    if (el) {
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
+    }
     void fx?.ctx.close().catch(() => {});
   });
   let stage: HTMLDivElement | undefined;

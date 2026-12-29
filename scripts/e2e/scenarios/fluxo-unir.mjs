@@ -24,6 +24,7 @@ export default {
     await app.ev(`window.__TAURI_INTERNALS__.invoke('plugin:event|emit', {event:'tauri://drag-drop', payload:{type:'drop', paths:[${JSON.stringify(a)},${JSON.stringify(b)}], position:{x:300,y:300}}})`);
     await app.sleep(4000);
     // Os dous vídeos marcados: o fluxo traballa co lote.
+    await app.selectMode();
     for (const n of ["parte1.mp4", "parte2.mp4"]) await app.ev(`document.querySelector('input[aria-label="Marcar ${n}"]').click()`);
     await app.sleep(600);
     const tabs = await app.tabs();

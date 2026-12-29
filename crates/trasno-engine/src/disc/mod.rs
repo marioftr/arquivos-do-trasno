@@ -1,0 +1,186 @@
+//! Discos ópticos: CD de audio, DVD-Video e discos de datos, dunha unidade ou dunha imaxe.
+//!
+//! - `toc`: índice do CD, CD-Text e identificador de MusicBrainz.
+//! - `cue`: follas CUE (imaxes BIN/CUE).
+//! - `drive`: unidades e lectura en bruto (só Windows).
+//! - `audio`: CD de audio a FLAC, MP3, M4A, Opus, OGG e WAV.
+//! - `dvd`: DVD-Video a MKV ou MP4 co demuxer `dvdvideo` de FFmpeg.
+//! - `iso`: copia dun disco de datos a ISO.
+//! - `brainz`: nomes das pistas en MusicBrainz (só se se pide).
+
+pub mod audio;
+pub mod brainz;
+pub mod cue;
+pub mod drive;
+pub mod dvd;
+pub mod iso;
+pub mod toc;
+
+use crate::error::{EngineError, Result};
+use serde::Serialize;
+use std::io::Read;
+use std::path::Path;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Audio,
+    Dvd,
+    Data,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DiscInfo {
+    pub source: String,
+    pub kind: Kind,
+    /// Nome do disco ou da imaxe.
+    pub label: String,
+    pub audio: Option<audio::AudioDisc>,
+    pub dvd: Option<dvd::DvdInfo>,
+    /// Unha unidade real (non unha imaxe): pódese copiar tal cal a un ISO.
+    pub can_copy_iso: bool,
+    /// Tamaño do disco en bytes, se se sabe.
+    pub bytes: Option<u64>,
+    /// Para ler este DVD falta o FFmpeg completo.
+    pub needs_ffmpeg: bool,
+    /// Se o DVD non se puido ler, o porqué (erro en forma de mensaxe da interface).
+    pub problem: Option<String>,
+    /// O DVD ten protección (CSS) e non hai biblioteca para lelo.
+    pub css: bool,
+}
+
+fn unknown(source: &str) -> EngineError {
+    EngineError::Disc { code: "unknown-source", detail: source.into() }
+}
+
+/// Mira se un ISO ten `VIDEO_TS` (nos primeiros megas están os directorios).
+fn iso_has_video_ts(path: &Path) -> bool {
+    let Ok(f) = std::fs::File::open(path) else { return false };
+    let mut buf = Vec::new();
+    if f.take(24 * 1024 * 1024).read_to_end(&mut buf).is_err() {
+        return false;
+    }
+    buf.windows(8).any(|w| w.eq_ignore_ascii_case(b"VIDEO_TS"))
+}
+
+fn label_of_path(p: &Path) -> String {
+    p.file_stem().and_then(|s| s.to_str()).unwrap_or("Disco").to_string()
+}
+
+fn dvd_info(source: &str, label: String, can_copy_iso: bool, bytes: Option<u64>) -> DiscInfo {
+    let mut info = DiscInfo { source: source.into(), kind: Kind::Dvd, label, audio: None, dvd: None, can_copy_iso, bytes, needs_ffmpeg: false, problem: None, css: false };
+    match dvd::open(source) {
+        Ok(d) => info.dvd = Some(d),
+        Err(EngineError::ExtensionMissing(_)) => info.needs_ffmpeg = true,
+        Err(EngineError::Disc { code: "css", .. }) => info.css = true,
+        Err(e) => info.problem = Some(e.wire()),
+    }
+    info
+}
+
+/// Mira un disco: unha unidade («D:»), unha imaxe (`.iso`, `.cue`) ou un cartafol cun `VIDEO_TS`.
+pub fn open(source: &str) -> Result<DiscInfo> {
+    if let Some(letter) = drive::drive_letter(source) {
+        let d = drive::describe(&letter)?;
+        let label = d.label.clone().unwrap_or_else(|| letter.clone());
+        #[cfg(windows)]
+        let bytes = drive::Device::open(&letter).ok().and_then(|dev| dev.length().ok());
+        #[cfg(not(windows))]
+        let bytes = None;
+        return match d.media {
+            drive::Media::Empty => Err(EngineError::Disc { code: "no-media", detail: String::new() }),
+            drive::Media::Audio => Ok(DiscInfo {
+                source: letter,
+                kind: Kind::Audio,
+                label,
+                audio: Some(audio::open(&d.letter)?),
+                dvd: None,
+                can_copy_iso: false,
+                bytes,
+                needs_ffmpeg: false,
+                problem: None,
+                css: false,
+            }),
+            drive::Media::Dvd => Ok(dvd_info(&letter, label, true, bytes)),
+            drive::Media::Data => Ok(DiscInfo { source: letter, kind: Kind::Data, label, audio: None, dvd: None, can_copy_iso: true, bytes, needs_ffmpeg: false, problem: None, css: false }),
+        };
+    }
+    let p = Path::new(source);
+    let ext = p.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).unwrap_or_default();
+    if p.is_dir() {
+        return if dvd::has_video_ts(source) { Ok(dvd_info(source, label_of_path(Path::new(&dvd::normalize(source))), false, None)) } else { Err(unknown(source)) };
+    }
+    if !p.is_file() {
+        return Err(unknown(source));
+    }
+    let bytes = std::fs::metadata(p).ok().map(|m| m.len());
+    match ext.as_str() {
+        "cue" | "bin" => {
+            let cue = if ext == "bin" { p.with_extension("cue") } else { p.to_path_buf() };
+            if !cue.is_file() {
+                return Err(unknown(source));
+            }
+            let cue_s = cue.to_string_lossy().into_owned();
+            let a = audio::open(&cue_s)?;
+            Ok(DiscInfo { source: cue_s, kind: Kind::Audio, label: label_of_path(&cue), audio: Some(a), dvd: None, can_copy_iso: false, bytes, needs_ffmpeg: false, problem: None, css: false })
+        }
+        "iso" | "img" | "udf" => {
+            if iso_has_video_ts(p) {
+                Ok(dvd_info(source, label_of_path(p), false, bytes))
+            } else {
+                Ok(DiscInfo { source: source.into(), kind: Kind::Data, label: label_of_path(p), audio: None, dvd: None, can_copy_iso: false, bytes, needs_ffmpeg: false, problem: None, css: false })
+            }
+        }
+        _ => Err(unknown(source)),
+    }
+}
+
+/// Se un camiño que se lle dá á app (soltado ou elixido) é un disco: unha unidade óptica, un `.iso`, un `.cue` ou un cartafol `VIDEO_TS`.
+pub fn is_disc_path(path: &str) -> bool {
+    if let Some(l) = drive::drive_letter(path) {
+        return drive::list().iter().any(|d| d.letter == l);
+    }
+    let p = Path::new(path);
+    if p.is_dir() {
+        return dvd::has_video_ts(path);
+    }
+    matches!(p.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref(), Some("iso" | "cue"))
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Status {
+    /// Hai un FFmpeg que le DVD.
+    pub dvd: bool,
+    /// Onde está `libdvdcss-2.dll`, se se atopou.
+    pub css_library: Option<String>,
+    pub css_folder: String,
+}
+
+pub fn status() -> Status {
+    Status { dvd: dvd::dvd_available(), css_library: dvd::css_library().map(|p| p.to_string_lossy().into_owned()), css_folder: dvd::css_folder().to_string_lossy().into_owned() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detecta_video_ts_nun_iso() {
+        let d = tempfile::tempdir().unwrap();
+        let yes = d.path().join("a.iso");
+        let mut bytes = vec![0u8; 40_000];
+        bytes.extend_from_slice(b"\x08VIDEO_TS;1");
+        std::fs::write(&yes, bytes).unwrap();
+        let no = d.path().join("b.iso");
+        std::fs::write(&no, vec![0u8; 40_000]).unwrap();
+        assert!(iso_has_video_ts(&yes));
+        assert!(!iso_has_video_ts(&no));
+        assert_eq!(open(no.to_str().unwrap()).unwrap().kind, Kind::Data);
+    }
+
+    #[test]
+    fn camiños_que_non_son_discos() {
+        assert!(open("nada.txt").is_err());
+        assert!(!is_disc_path("foto.png"));
+    }
+}

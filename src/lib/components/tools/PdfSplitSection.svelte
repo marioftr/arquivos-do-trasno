@@ -7,10 +7,10 @@
   import * as engine from "../../engine";
   import { errText } from "../../errors";
   import type { FileEntry } from "../../files";
-  import { fallo, fileNameOf, listo } from "../../formats";
+  import { fallo, fileNameOf, listo, TRASNO } from "../../formats";
   import { t, tr } from "../../i18n";
   import { createForm, useForm } from "../../forms";
-  import { createJob } from "../../job";
+  import { createJob, stepProgress } from "../../job";
   import Icon from "../Icon.svelte";
   import NumberField from "../ui/NumberField.svelte";
   import TextField from "../ui/TextField.svelte";
@@ -75,20 +75,15 @@
     if (!dir) return;
     const dot = file.name.lastIndexOf(".");
     const base = dot > 0 ? file.name.slice(0, dot) : file.name;
-    job.busy.set(true);
-    job.clear();
-    try {
+    await job.run(TRASNO.traballando, fallo("editando"), async () => {
       for (let i = 0; i < list.length; i++) {
         job.text.set(tr("Estou cortando o PDF: parte {n} de {total}…", { n: i + 1, total: list.length }));
+        stepProgress(i / list.length);
         const out = await join(dir, `${base}-${tr("parte")}-${String(i + 1).padStart(String(list.length).length, "0")}.pdf`);
         await engine.pdfExtractPages(file.path, list[i], out, false);
       }
-      job.say(true, `${listo()} ${tr("Cortei o PDF en {n} {n:parte|partes} en {dir}.", { n: list.length, dir: fileNameOf(dir) })}`);
-    } catch (e) {
-      job.say(false, `${fallo("editando")}\n${errText(e)}`);
-    } finally {
-      job.busy.set(false);
-    }
+      return `${listo()} ${tr("Cortei o PDF en {n} {n:parte|partes} en {dir}.", { n: list.length, dir: fileNameOf(dir) })}`;
+    });
   }
 </script>
 

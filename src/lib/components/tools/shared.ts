@@ -83,3 +83,14 @@ export function safePages(spec: string, total?: number): number[] | null {
     return null;
   }
 }
+
+/** Nome (sen extensión) dun ficheiro dun lote a partir da plantilla: `{nome}` é o nome orixinal e `{n}`, o número de orde (01, 02…). Sen ningún dos dous, engádese o número para que non se pisen. */
+export function batchName(template: string, f: { name: string }, i: number, total: number): string {
+  const dot = f.name.lastIndexOf(".");
+  const base = dot > 0 ? f.name.slice(0, dot) : f.name;
+  let tpl = template.trim() || "{nome}";
+  if (total > 1 && !/\{(nome|n)\}/.test(tpl)) tpl += " {n}";
+  const n = String(i + 1).padStart(String(total).length, "0");
+  // Fóra o que Windows non admite nun nome.
+  return tpl.replace(/\{nome\}/g, base).replace(/\{n\}/g, n).replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").replace(/[. ]+$/, "") || base;
+}

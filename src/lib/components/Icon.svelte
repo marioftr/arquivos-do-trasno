@@ -333,6 +333,10 @@
     <rect x="3" y="13" width="18" height="8" rx="1.8" />
     <path d="M9 13v8M15 13v8" />
     <path d="M12 9.5V3M9 5.8 12 3l3 2.8" />
+  {:else if name === "disc"}
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="2.4" />
+    <path d="M6.4 8.6a6.5 6.5 0 0 1 3-2.6" />
   {:else if name === "magnet"}
     <path d="M5 3h4v9a3 3 0 0 0 6 0V3h4v9a7 7 0 0 1-14 0z" />
     <path d="M5 7.5h4M15 7.5h4" />

@@ -24,6 +24,8 @@
   import Icon from "../Icon.svelte";
 
   export let file: FileEntry;
+  /** Que se coloca (o selector vai enriba, en Tools): texto, marca de auga, números ou firma/imaxe. */
+  export let kind: "watermark" | "numbers" | "text" | "image" = "text";
 
   const form = createForm({
     kind: "watermark" as "watermark" | "numbers" | "text" | "image",
@@ -69,6 +71,7 @@
   let imagePath: string | null = null;
   let imageUrl = "";
 
+  $: if ($form.kind !== kind) form.update((v) => ({ ...v, kind }));
   $: f = $form;
   $: pages = safePages(f.pageSpec, file.pages);
 
@@ -253,16 +256,6 @@
 <svelte:window on:keydown={key} />
 
 <div class="stack">
-
-  <Segmented
-    options={[
-      { value: "watermark", label: $t("Marca de auga") },
-      { value: "numbers", label: $t("Números") },
-      { value: "text", label: $t("Texto") },
-      { value: "image", label: $t("Firma / imaxe") },
-    ]}
-    bind:value={$form.kind}
-  />
 
   <div class="group">
     {#if f.kind === "watermark"}

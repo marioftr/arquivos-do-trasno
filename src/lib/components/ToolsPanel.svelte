@@ -45,7 +45,7 @@
     : [];
   $: officeAny = !!office && (office.word || office.excel || office.powerpoint || office.libreoffice);
 
-  const keys: ToolId[] = ["ffmpeg", "mkvmerge", "whisper", "ytdlp"];
+  const keys: ToolId[] = ["ffmpeg", "ffmpegfull", "mkvmerge", "whisper", "ytdlp"];
   // O que vai dentro da aplicación: non hai que instalar nada.
   const builtin: { name: string; what: string; license: string }[] = [
     { name: "Motor de imaxes", what: "Le e escribe PNG, JPG, WebP, GIF, BMP, ICO, TIFF, PNM, TGA e QOI.", license: "image-rs · MIT / Apache-2.0" },

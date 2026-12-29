@@ -74,6 +74,10 @@ pub enum EngineError {
 
     #[error("o ficheiro de destino xa existe e non se permitiu sobrescribir: {0}")]
     DestinationExists(PathBuf),
+
+    /// Un problema con un disco (CD, DVD): `code` di cal e `detail` o dato que o explica.
+    #[error("problema co disco ({code}): {detail}")]
+    Disc { code: &'static str, detail: String },
 }
 
 pub type Result<T> = std::result::Result<T, EngineError>;
@@ -114,6 +118,7 @@ impl EngineError {
                     "whisper" => "Para transcribir fai falta whisper.cpp, que non está instalado. Descárgase en Axustes → Extensións.",
                     "whisper-model" => "Para transcribir fai falta o modelo de voz, que non está descargado. Descárgase en Axustes → Extensións.",
                     "cutout-model" => "Para quitar o fondo fai falta o modelo de imaxe, que non está descargado. Descárgase en Axustes → Extensións.",
+                    "ffmpeg-dvd" => "Para ler DVD fai falta a versión completa de FFmpeg, que non está instalada. Descárgase en Axustes → Extensións.",
                     _ => "Para descargar por ligazón fai falta yt-dlp, que non está instalado. Descárgase en Axustes → Extensións.",
                 },
                 json!({}),
@@ -132,6 +137,23 @@ impl EngineError {
             Self::IntegrityCheck(m) => ("Parei o traballo por seguridade: {detail}", json!({ "detail": m, "dk": true })),
             Self::EmptyOrCorruptOutput => ("O resultado quedaría baleiro ou estragado, así que cancelei a operación e non toquei nada.", json!({})),
             Self::DestinationExists(p) => ("O ficheiro de destino xa existe e non me deixaches sobrescribilo: {path}", json!({ "path": p.display().to_string() })),
+            Self::Disc { code, detail } => (
+                match *code {
+                    "no-media" => "Non vexo ningún disco nesa unidade. Mete un e actualiza a lista.",
+                    "windows-only" => "A lectura directa de discos só funciona en Windows. Podes usar unha imaxe ISO ou CUE.",
+                    "unknown-source" => "Non sei que disco é «{detail}»: elixe unha unidade, unha imaxe ISO ou CUE ou un cartafol VIDEO_TS.",
+                    "bad-cue" => "Non puiden ler ese ficheiro CUE: {detail}",
+                    "bad-toc" => "Non puiden ler as pistas do disco. {detail}",
+                    "css" => "Este DVD ten protección (CSS) e non o podo ler sen libdvdcss-2.dll. Pona no cartafol das extensións e volve tentalo.",
+                    "no-dvd-titles" => "Non atopo títulos de vídeo neste disco.",
+                    "unreadable" => "O disco non se deixa ler: {detail}",
+                    "protected-copy" => "Non puiden copiar o disco tal cal: ten zonas protexidas. Convírteo a MKV ou MP4 en vez de copialo.",
+                    "no-tracks" => "Non hai pistas elixidas para copiar.",
+                    "data-image" => "Esta imaxe é un disco de datos: xa é un ISO e non hai que copiar nada.",
+                    _ => "Non puiden traballar con este disco: {detail}",
+                },
+                json!({ "detail": detail }),
+            ),
         };
         format!("@@{}", json!({ "k": k, "p": p }))
     }

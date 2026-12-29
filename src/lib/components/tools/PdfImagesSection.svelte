@@ -5,13 +5,12 @@
   import { join } from "@tauri-apps/api/path";
   import * as pdfjs from "pdfjs-dist";
   import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-  import { errText } from "../../errors";
   import { viewUrl, type FileEntry } from "../../files";
   import { writeBytes } from "../../fsio";
-  import { fallo, fileNameOf, listo } from "../../formats";
+  import { fallo, fileNameOf, listo, TRASNO } from "../../formats";
   import { t, tr } from "../../i18n";
   import { createForm, useForm } from "../../forms";
-  import { createJob } from "../../job";
+  import { createJob, stepProgress } from "../../job";
   import Icon from "../Icon.svelte";
   import Slider from "../ui/Slider.svelte";
   import SelectField from "../ui/SelectField.svelte";
@@ -54,41 +53,39 @@
     const dir = await askDir(file.path);
     if (!dir) return;
     const f = $form;
-    job.busy.set(true);
-    job.clear();
-    let doc: pdfjs.PDFDocumentProxy | null = null;
-    try {
-      const res = await fetch(await viewUrl(file.path));
-      doc = await pdfjs.getDocument({ data: new Uint8Array(await res.arrayBuffer()) }).promise;
-      const pages = parsePages(f.pageSpec, doc.numPages);
-      const dot = file.name.lastIndexOf(".");
-      const base = dot > 0 ? file.name.slice(0, dot) : file.name;
-      const ext = f.format === "jpg" ? "jpg" : "png";
-      const digits = String(doc.numPages).length;
-      for (let i = 0; i < pages.length; i++) {
-        job.text.set(tr("Estou debuxando a páxina {n} de {total}…", { n: i + 1, total: pages.length }));
-        const page = await doc.getPage(pages[i]);
-        const viewport = page.getViewport({ scale: f.dpi / 72 });
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(viewport.width);
-        canvas.height = Math.round(viewport.height);
-        const ctx = canvas.getContext("2d")!;
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        await page.render({ canvasContext: ctx, viewport }).promise;
-        const blob: Blob = await new Promise((resolve, reject) =>
-          canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr("Non puiden debuxar a páxina")))), ext === "jpg" ? "image/jpeg" : "image/png", f.quality / 100),
-        );
-        const name = `${base}-${tr("páxina")}-${String(pages[i]).padStart(digits, "0")}.${ext}`;
-        await writeBytes(await join(dir, name), file.path, new Uint8Array(await blob.arrayBuffer()), false);
+    await job.run(TRASNO.convertendo, fallo("convertendo"), async () => {
+      let doc: pdfjs.PDFDocumentProxy | null = null;
+      try {
+        const res = await fetch(await viewUrl(file.path));
+        doc = await pdfjs.getDocument({ data: new Uint8Array(await res.arrayBuffer()) }).promise;
+        const pages = parsePages(f.pageSpec, doc.numPages);
+        const dot = file.name.lastIndexOf(".");
+        const base = dot > 0 ? file.name.slice(0, dot) : file.name;
+        const ext = f.format === "jpg" ? "jpg" : "png";
+        const digits = String(doc.numPages).length;
+        for (let i = 0; i < pages.length; i++) {
+          job.text.set(tr("Estou debuxando a páxina {n} de {total}…", { n: i + 1, total: pages.length }));
+          stepProgress(i / pages.length);
+          const page = await doc.getPage(pages[i]);
+          const viewport = page.getViewport({ scale: f.dpi / 72 });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(viewport.width);
+          canvas.height = Math.round(viewport.height);
+          const ctx = canvas.getContext("2d")!;
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          const blob: Blob = await new Promise((resolve, reject) =>
+            canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr("Non puiden debuxar a páxina")))), ext === "jpg" ? "image/jpeg" : "image/png", f.quality / 100),
+          );
+          const name = `${base}-${tr("páxina")}-${String(pages[i]).padStart(digits, "0")}.${ext}`;
+          await writeBytes(await join(dir, name), file.path, new Uint8Array(await blob.arrayBuffer()), false);
+        }
+        return `${listo()} ${tr("Gardei {n} {n:imaxe|imaxes} en {dir} sen perder nin unha páxina.", { n: pages.length, dir: fileNameOf(dir) })}`;
+      } finally {
+        await doc?.destroy();
       }
-      job.say(true, `${listo()} ${tr("Gardei {n} {n:imaxe|imaxes} en {dir} sen perder nin unha páxina.", { n: pages.length, dir: fileNameOf(dir) })}`);
-    } catch (e) {
-      job.say(false, `${fallo("convertendo")}\n${errText(e)}`);
-    } finally {
-      await doc?.destroy();
-      job.busy.set(false);
-    }
+    });
   }
 </script>
 

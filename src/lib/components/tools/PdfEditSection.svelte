@@ -12,6 +12,7 @@
   import { guessFont, fontNameOf, layout, pickAt, pickIn, sampleColors, type Align, type Pick } from "../../pdfEdit";
   import { openPdf, readPages, type PageText } from "../../pdfText";
   import { toast } from "../../toasts";
+  import { jump } from "../../settings";
   import { rgbOf, type Bg } from "../../transparency";
   import { askOutput } from "./shared";
   import Icon from "../Icon.svelte";
@@ -183,7 +184,7 @@
     try {
       const { pw, ph } = await pageSize(page);
       const hit = pickAt(await pageText(page), (xp / 100) * pw, (yp / 100) * ph);
-      if (!hit) return toast(tr("Aí non hai texto. Arrastra sobre a páxina para marcar a zona onde escribir."), { kind: "warn" });
+      if (!hit) return toast(tr("Aí non hai texto que editar. Para engadir texto novo, usa Marcas › Texto."), { kind: "warn", action: { label: tr("Ir a Texto"), run: () => jump.set({ tab: "marks", mode: "text" }) } });
       // Se xa hai unha edición exactamente aí, escóllese en vez de repetila.
       const same = items.find((i) => i.page === page && Math.abs(i.x - (hit.x / pw) * 100) < 0.2 && Math.abs(i.y - (hit.y / ph) * 100) < 0.2);
       if (same) return (selected = same.id);
@@ -295,7 +296,7 @@
   }
 </script>
 
-<PanelInfo text={$t("Clic nun texto para editalo ou arrastra para marcar unha zona. Cámbiase dentro do PDF, coa letra, o tamaño e a cor de orixe.")} />
+<PanelInfo text={$t("Clic nun texto para editalo, ou arrastra para substituír unha zona (p. ex. nunha dixitalización). Cámbiase dentro do PDF, coa letra, o tamaño e a cor de orixe. Para engadir texto novo está Marcas › Texto.")} />
 
 <div class="stack">
   {#if items.length}

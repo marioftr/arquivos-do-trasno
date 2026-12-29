@@ -37,6 +37,9 @@ export default {
     await app.click("Converter");
 
     // ---- o que o equipo sabe facer (a sonda corre ao abrir a pestana)
+    // Cun perfil fixo os axustes finos están recollidos: ábrense para ver o códec.
+    await app.waitFor(`!!document.querySelector('[data-testid=adv-toggle]')`, "o botón de axustes avanzados");
+    await app.ev(`document.querySelector('[data-testid=adv-toggle]').click()`);
     await app.waitFor(`document.querySelector('select[aria-label="Códec"]')?.options.length>0`, "o selector de códec");
     await app.sleep(2500);
     const codecs = await options(app, "Códec");
@@ -51,6 +54,8 @@ export default {
     // ---- cambiar o códec pasa o perfil a Personalizado
     await app.select("Códec", "h265");
     c.ok((await value(app, "Perfil de saída")) === "custom", "cambiar o códec deixa o perfil en Personalizado", await value(app, "Perfil de saída"));
+    // Os perfís fixos usan a GPU se o equipo a ten: aquí elíxese o procesador de forma explícita.
+    if (hasGpu) await app.select("Codificar con", "cpu");
     await runAndWait(app, c, "H.265 co procesador", "hevc");
 
     // ---- bitrate: dúas pasadas só co procesador e H.264/H.265

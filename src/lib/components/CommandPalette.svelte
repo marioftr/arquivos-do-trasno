@@ -3,7 +3,7 @@
   import { t } from "../i18n";
   import { get } from "svelte/store";
   import { dialog, downloadTab, openSettings, openHub, openTutorial, toolActions, jump, theme, resolvedTheme } from "../settings";
-  import { files } from "../files";
+  import { files, clearAll } from "../files";
   import Icon from "./Icon.svelte";
 
   /** Buscador de accións (Ctrl+K): ferramentas do ficheiro actual e accións da aplicación. */
@@ -30,6 +30,7 @@
     { id: "add", label: $t("Engadir ficheiros"), icon: "plus", run: () => (close(), onAdd()) },
     { id: "download", label: $t("Descargar por ligazón"), icon: "link", run: () => (downloadTab.set("link"), dialog.set("download")) },
     { id: "torrent", label: $t("Descargar torrent"), icon: "magnet", run: () => (downloadTab.set("torrent"), dialog.set("download")) },
+    { id: "disc", label: $t("Copiar un disco"), icon: "disc", run: () => dialog.set("disc") },
     { id: "paste", label: $t("Pegar do portapapeis"), icon: "paste", run: () => (close(), onPaste()) },
     { id: "procs", label: $t("Procesos"), icon: "layers", run: () => openHub("procs.running") },
     { id: "news", label: $t("Novidades e rexistro de cambios"), icon: "info", run: () => openHub("news.changelog") },
@@ -37,7 +38,7 @@
     { id: "shortcuts", label: $t("Atallos de teclado"), icon: "keyboard", run: () => openSettings("shortcuts") },
     { id: "tutorial", label: $t("Titorial"), icon: "play", run: () => openTutorial() },
     { id: "theme", label: $t("Cambiar tema (claro/escuro)"), icon: "gear", run: () => (close(), theme.set(get(resolvedTheme) === "dark" ? "light" : "dark")) },
-    ...($files.length ? [{ id: "clear", label: $t("Baleirar lista de ficheiros"), icon: "close", run: () => (close(), files.set([])) } as Cmd] : []),
+    ...($files.length ? [{ id: "clear", label: $t("Baleirar lista de ficheiros"), icon: "close", run: () => (close(), void clearAll()) } as Cmd] : []),
   ] as Cmd[];
 
   const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

@@ -939,6 +939,13 @@ pub async fn forget_previews(path: String) -> Result<(), String> {
     .await
 }
 
+/// Solta un ficheiro que se quitou da lista: para o que estea lendo en segundo plano (a vista previa) e borra as súas vistas previas, para
+/// que o disco ou o USB onde estaba se poida expulsar. Devolve cantos procesos parou.
+#[tauri::command]
+pub async fn release_file(path: String) -> Result<usize, String> {
+    blocking(move || Ok(trasno_engine::ffmpeg::release_path(std::path::Path::new(&path)))).await
+}
+
 /// Borra as vistas previas de execucións anteriores.
 pub fn clean_previews() {
     let _ = std::fs::remove_dir_all(preview_dir());
@@ -1901,6 +1908,8 @@ fn tools_now() -> serde_json::Value {
     let own = |t: Tool, f: &str| installed(t, f).is_some();
     serde_json::json!({
         "ffmpeg_own": own(Tool::Ffmpeg, "ffmpeg.exe"),
+        "ffmpegfull_own": own(Tool::FfmpegFull, "ffmpeg.exe"),
+        "ffmpegfull": trasno_engine::disc::dvd::dvd_available(),
         "mkvmerge_own": own(Tool::MkvToolNix, "mkvmerge.exe"),
         "ffmpeg": trasno_engine::ffmpeg::ffmpeg_path().is_ok(),
         "ffprobe": trasno_engine::ffmpeg::ffprobe_path().is_ok(),
@@ -2075,6 +2084,78 @@ pub async fn torrent_info(source: String) -> Result<trasno_engine::torrent::Torr
 #[tauri::command]
 pub async fn torrent_download(source: String, dir: String, files: Option<Vec<usize>>) -> Result<trasno_engine::torrent::TorrentReport, String> {
     blocking(move || trasno_engine::torrent::download(&source, &PathBuf::from(dir), files).map_err(to_err)).await
+}
+
+// ---- discos (CD, DVD)
+
+/// As unidades de CD e DVD do equipo e o que levan dentro.
+#[tauri::command]
+pub async fn disc_drives() -> Result<Vec<trasno_engine::disc::drive::DriveInfo>, String> {
+    blocking_bg(|| Ok(trasno_engine::disc::drive::list())).await
+}
+
+/// Mira un disco (unidade, ISO, CUE ou cartafol `VIDEO_TS`): as súas pistas ou títulos.
+#[tauri::command]
+pub async fn disc_open(source: String) -> Result<trasno_engine::disc::DiscInfo, String> {
+    blocking_bg(move || trasno_engine::disc::open(&source).map_err(to_err)).await
+}
+
+/// Se un camiño é un disco (unha unidade, un ISO, un CUE ou un cartafol `VIDEO_TS`).
+#[tauri::command]
+pub async fn disc_is_disc(path: String) -> Result<bool, String> {
+    blocking_bg(move || Ok(trasno_engine::disc::is_disc_path(&path))).await
+}
+
+/// Que hai para ler DVD: un FFmpeg completo e a biblioteca de CSS.
+#[tauri::command]
+pub async fn disc_status() -> Result<trasno_engine::disc::Status, String> {
+    blocking_bg(|| Ok(trasno_engine::disc::status())).await
+}
+
+/// Busca en MusicBrainz os nomes das pistas dun CD.
+#[tauri::command]
+pub async fn disc_lookup(disc_id: String, toc: String) -> Result<Vec<trasno_engine::disc::brainz::Release>, String> {
+    blocking_bg(move || trasno_engine::disc::brainz::lookup(&disc_id, &toc).map_err(to_err)).await
+}
+
+/// Descarga a portada dunha edición de MusicBrainz a un ficheiro temporal.
+#[tauri::command]
+pub async fn disc_cover(release_id: String) -> Result<String, String> {
+    blocking_bg(move || trasno_engine::disc::brainz::cover(&release_id).map(|p| p.to_string_lossy().to_string()).map_err(to_err)).await
+}
+
+/// Copia as pistas elixidas dun CD de audio a ficheiros.
+#[tauri::command]
+pub async fn disc_rip_audio(source: String, dir: String, options: trasno_engine::disc::audio::RipOptions) -> Result<trasno_engine::disc::audio::RipReport, String> {
+    blocking(move || trasno_engine::disc::audio::rip(&source, &PathBuf::from(dir), &options).map_err(to_err)).await
+}
+
+/// Pasa os títulos elixidos dun DVD a MKV ou MP4.
+#[tauri::command]
+pub async fn disc_rip_dvd(source: String, dir: String, titles: Vec<u32>, options: trasno_engine::disc::dvd::DvdOptions) -> Result<trasno_engine::disc::dvd::DvdReport, String> {
+    blocking(move || trasno_engine::disc::dvd::rip(&source, &PathBuf::from(dir), &titles, &options).map_err(to_err)).await
+}
+
+/// Copia un disco de datos tal cal a un ISO.
+#[tauri::command]
+pub async fn disc_copy_iso(source: String, dir: String, name: String) -> Result<trasno_engine::disc::iso::IsoReport, String> {
+    blocking(move || trasno_engine::disc::iso::copy(&source, &PathBuf::from(dir), &name).map_err(to_err)).await
+}
+
+/// Abre (creándoo se fai falta) o cartafol onde se pon `libdvdcss-2.dll`.
+#[tauri::command]
+pub async fn disc_open_css_folder() -> Result<String, String> {
+    blocking_bg(|| {
+        let dir = trasno_engine::disc::dvd::css_folder();
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            std::process::Command::new("explorer").raw_arg(format!("\"{}\"", dir.display().to_string().replace('/', "\\"))).spawn().map_err(|e| e.to_string())?;
+        }
+        Ok(dir.to_string_lossy().to_string())
+    })
+    .await
 }
 
 #[tauri::command]

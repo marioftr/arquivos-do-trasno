@@ -25,6 +25,7 @@ export default {
 
     // Marca só estes ficheiros (a lista pode ter restos doutros escenarios).
     const pick = async (names) => {
+      await app.selectMode();
       await app.ev(`document.querySelectorAll('li[role=option] input[type=checkbox]').forEach(x=>{ const want=${JSON.stringify(names)}.some(n=>x.getAttribute('aria-label')==='Marcar '+n); if(x.checked!==want) x.click(); })`);
       await app.sleep(500);
     };

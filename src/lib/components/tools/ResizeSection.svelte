@@ -7,9 +7,9 @@
   import { fileNameOf, formatBytes, sameFormat, cannotSaveNotice, animatedNotice, readOnlyLabel, TRASNO, fallo } from "../../formats";
   import { t, tr } from "../../i18n";
   import { createForm, useForm } from "../../forms";
-  import { createJob } from "../../job";
+  import { createJob, runPool } from "../../job";
   import { workersFor } from "../../settings";
-  import { samePath, askOutput, askDir } from "./shared";
+  import { samePath, askOutput, askDir, batchName } from "./shared";
   import Levels from "../ui/Levels.svelte";
   import LockNote from "../ui/LockNote.svelte";
   import NumberField from "../ui/NumberField.svelte";
@@ -18,6 +18,7 @@
   import Slider from "../ui/Slider.svelte";
   import Toggle from "../ui/Toggle.svelte";
   import JobStatus from "../ui/JobStatus.svelte";
+  import BatchName from "../ui/BatchName.svelte";
 
   /** Redimensionar imaxes: por porcentaxe ou en píxeles (ancho e alto, ou un tamaño con nome que fixa o lado maior). Unha ou varias de vez; sempre ficheiros novos e no mesmo formato. */
   export let selection: FileEntry[];
@@ -34,7 +35,7 @@
 
   // `how`: 0 porcentaxe, 1 píxeles. `lock`: manter a proporción. `crop`: 0 recortar polo centro, 1 estirar.
   const form = createForm(
-    { how: 1, percent: 50, width: 1920 as number | null, height: 1920 as number | null, lock: true, noUpscale: true, crop: 0, quality: 90, keepMeta: true, keepGps: true },
+    { how: 1, percent: 50, width: 1920 as number | null, height: 1920 as number | null, lock: true, noUpscale: true, crop: 0, quality: 90, keepMeta: true, keepGps: true, nameTpl: `{nome}${tr("-redimensionado")}` },
     "redimensionar",
     "redimensionar|" + selection.map((f) => f.path).join("|"),
   );
@@ -164,42 +165,41 @@
     const dir = await askDir(usable[0].path);
     if (!dir) return;
     rows = rows.map((r) => ({ ...r, state: "agarda", text: undefined }));
-    job.busy.set(true);
-    job.text.set(tr(TRASNO.traballando));
     job.clear();
-    let cursor = 0;
     let before = 0;
     let after = 0;
     const list = rows.map((r) => r.file);
-    const worker = async () => {
-      while (cursor < list.length) {
-        const i = cursor++;
-        const f = list[i];
-        try {
-          const dot = f.name.lastIndexOf(".");
-          const base = dot > 0 ? f.name.slice(0, dot) : f.name;
-          const wanted = await join(dir, `${base}${tr("-redimensionado")}.${f.ext.toLowerCase()}`);
-          if (samePath(wanted, f.path)) throw new Error(tr("Coincidiría co ficheiro orixinal."));
-          const out = await engine.uniquePath(wanted);
-          const r = await engine.resizeImage(f.path, out, fit, opts(f), false);
-          before += f.size ?? 0;
-          after += r.bytes_written;
-          rows[i] = { ...rows[i], state: "feito", text: `${r.from[0]}×${r.from[1]} → ${r.to[0]}×${r.to[1]} · ${formatBytes(r.bytes_written)}` };
-        } catch (e) {
-          rows[i] = { ...rows[i], state: "erro", text: errText(e) };
-        }
-        rows = rows;
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(workersFor(3), list.length) }, worker));
-    const bad = rows.filter((r) => r.state === "erro").length;
-    job.say(
-      !bad,
-      bad
-        ? tr("Vaites! {bad} de {total} {total:imaxe|imaxes} {bad:escapóuseme|escapáronseme}.", { bad, total: list.length })
-        : tr("Feito! Redimensionei {n} {n:imaxe|imaxes} en {dir}: de {from} a {to}.", { n: list.length, dir: fileNameOf(dir), from: formatBytes(before), to: formatBytes(after) }),
+    const tpl = $form.nameTpl;
+    await job.run(
+      TRASNO.traballando,
+      fallo("editando"),
+      async () => {
+        await runPool(
+          list.length,
+          workersFor(3),
+          async (i) => {
+            const f = list[i];
+            let name = batchName(tpl, f, i, list.length);
+            if (samePath(await join(dir, `${name}.${f.ext.toLowerCase()}`), f.path)) name += tr("-redimensionado");
+            const out = await engine.uniquePath(await join(dir, `${name}.${f.ext.toLowerCase()}`));
+            const r = await engine.resizeImage(f.path, out, fit, opts(f), false);
+            before += f.size ?? 0;
+            after += r.bytes_written;
+            rows[i] = { ...rows[i], state: "feito", text: `${r.from[0]}×${r.from[1]} → ${r.to[0]}×${r.to[1]} · ${formatBytes(r.bytes_written)}` };
+            rows = rows;
+          },
+          (i, e) => {
+            rows[i] = { ...rows[i], state: "erro", text: errText(e) };
+            rows = rows;
+          },
+        );
+        const bad = rows.filter((r) => r.state === "erro").length;
+        if (bad) throw new Error(tr("{bad} de {total} {total:imaxe|imaxes} non {bad:saíu|saíron}. Na lista de abaixo ves cales.", { bad, total: list.length }));
+        return tr("Feito! Redimensionei {n} {n:imaxe|imaxes} en {dir}: de {from} a {to}.", { n: list.length, dir: fileNameOf(dir), from: formatBytes(before), to: formatBytes(after) });
+      },
+      tr("{n} {n:imaxe|imaxes}", { n: list.length }),
+      list.map((f) => f.path),
     );
-    job.busy.set(false);
   }
 </script>
 
@@ -255,6 +255,7 @@
       {#each rows.filter((r) => r.state === "erro") as r}<p class="warn selectable">{r.file.name}: {r.text}</p>{/each}
     {/if}
 
+    {#if multi}<BatchName bind:value={$form.nameTpl} files={usable} ext={(f) => f.ext.toLowerCase()} disabled={$busy} />{/if}
     <button class="btn primary block" on:click={multi ? runBatch : runSingle} disabled={$busy || allBlocked || !ready}>
       {multi ? $t("Redimensionar {n} {n:imaxe|imaxes}", { n: usable.length }) : $t("Redimensionar imaxe")}
     </button>

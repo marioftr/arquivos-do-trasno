@@ -39,6 +39,8 @@ export default {
     // ---- vídeo: o CRF vai nos botóns
     await app.open(app.video("niveis.mp4", 3));
     await app.click("Converter");
+    // Os perfís fixos recollen os axustes finos; «Personalizado» ensínaos de primeiras.
+    await app.select("Perfil de saída", "custom");
     l = await levels(app);
     c.ok(l.length === 4 && l[0].t === "WhatsApp CRF 33" && l[1].t === "Web CRF 28" && l[2].t === "Arquivo CRF 23" && l[3].t === "Personalizado", "o vídeo mostra WhatsApp/Web/Arquivo co seu CRF", l.map((x) => x.t).join(" | "));
     c.ok(l[3].on, "o perfil por defecto (CRF 20) non coincide con ningún nivel: Personalizado");

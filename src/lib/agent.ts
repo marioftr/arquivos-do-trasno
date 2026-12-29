@@ -4,7 +4,7 @@
 import { writable, get } from "svelte/store";
 import { tr } from "./i18n";
 
-function persistedBool(key: string, fallback: boolean) {
+export function persistedBool(key: string, fallback: boolean) {
   let v = fallback;
   try {
     const s = localStorage.getItem(key);
@@ -88,7 +88,8 @@ export function revertTo(idx: number): number {
  */
 export const DOCK_R1 = 118;
 export const DOCK_R2 = 166;
-export type ClickAction = "add" | "link" | "procs" | "settings" | "torrent" | "say" | "palette";
+export const DOCK_R3 = 214;
+export type ClickAction = "add" | "link" | "procs" | "settings" | "torrent" | "disc" | "say" | "palette";
 export type DockItem = { id: ClickAction; icon: string; label: string; action: string; tone: string; a: number; r: number; actionId?: string };
 export const DOCK: readonly DockItem[] = [
   { id: "add", icon: "plus", label: "Engadir ficheiros", action: "Engadir ficheiros", tone: "var(--accent-imaxe)", a: 91.5, r: DOCK_R1 },
@@ -97,6 +98,7 @@ export const DOCK: readonly DockItem[] = [
   { id: "settings", icon: "gear", label: "Axustes", action: "Abrir os axustes", tone: "var(--text-muted)", a: 1.5, r: DOCK_R1 },
   { id: "torrent", icon: "magnet", label: "Descargar torrent", action: "Descargar torrent", tone: "var(--accent-audio)", a: 76.5, r: DOCK_R2 },
   { id: "say", icon: "chat", label: "Comentario do trasno", action: "Soltar un comentario", tone: "var(--accent-pdf)", a: 46.5, r: DOCK_R2 },
+  { id: "disc", icon: "disc", label: "Copiar un disco", action: "Copiar un disco", tone: "var(--accent-conversor)", a: 61.5, r: DOCK_R3 },
   { id: "palette", icon: "search", label: "Buscar", action: "Abrir o buscador", tone: "var(--accent)", a: 16.5, r: DOCK_R2, actionId: "g.palette" },
 ];
 function persistedText<T extends string>(key: string, allowed: T[], fallback: T) {

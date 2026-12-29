@@ -1,7 +1,7 @@
 // Estado do espazo de traballo: os ficheiros cargados, cal se está vendo e
 // cales están marcados para operacións en lote (unir, comprimir varios...).
 
-import { noteAction } from "./agent";
+import { noteAction, persistedBool } from "./agent";
 import { forgetView } from "./viewCache";
 import { forgetOcr } from "./ocr";
 import { forgetAnno } from "./annot";
@@ -17,6 +17,7 @@ import type { Category } from "./engine";
 import { extensionOf, fileNameOf } from "./formats";
 import { tr } from "./i18n";
 import { toast } from "./toasts";
+import { dialog, discSource } from "./settings";
 
 export interface FileEntry {
   path: string;
@@ -35,6 +36,8 @@ export interface FileEntry {
 export const files = writable<FileEntry[]>([]);
 export const activePath = writable<string | null>(null);
 export const checked = writable<Set<string>>(new Set());
+/** Modo «seleccionar varios»: a lista amosa as caixas para marcar ficheiros e traballar con todos á vez. Fóra del, un clic só abre o ficheiro. */
+export const selecting = writable(false);
 
 /** Edición de imaxe en curso, para previsualizala en directo no visor. */
 export interface ImagePreview {
@@ -108,7 +111,20 @@ function restoreFiles(before: FileEntry[]) {
   if (!list.some((f) => f.path === get(activePath))) activePath.set(list[0]?.path ?? null);
 }
 
-export async function addPaths(input: string[]) {
+/** Unidades, imaxes ISO ou CUE e cartafoles VIDEO_TS non son ficheiros para a lista: abren Copiar un disco. */
+async function takeDiscs(input: string[]): Promise<string[]> {
+  const maybe = (p: string) => input.length <= 8 || /\.(iso|cue)$/i.test(p) || !/\.[^\\/]+$/.test(p);
+  const flags = await Promise.all(input.map((p) => (maybe(p) ? engine.discIsDisc(p).catch(() => false) : Promise.resolve(false))));
+  const disc = input.find((_, i) => flags[i]);
+  if (!disc) return input;
+  discSource.set(disc);
+  dialog.set("disc");
+  return input.filter((_, i) => !flags[i]);
+}
+
+export async function addPaths(inputPaths: string[]) {
+  const input = await takeDiscs(inputPaths);
+  if (!input.length) return;
   let selectedNew = false;
   const beforeList = get(files);
   const before = beforeList.length;
@@ -169,7 +185,34 @@ export function undoRemove() {
   activePath.set(r.entry.path);
 }
 
-export function removeFile(path: string) {
+/**
+ * Quen decide se se poden quitar uns ficheiros da lista: se algún o está a usar un traballo, pregunta e, se se acepta, cancélao.
+ * Rexístrao `job.ts` (que sabe que traballos hai); sen el, sempre vale.
+ */
+export const removeGuard: { fn: ((paths: string[]) => Promise<boolean>) | null } = { fn: null };
+/** Os ficheiros que se acaban de quitar: o visor solta o seu e despois paran as lecturas en segundo plano (a vista previa), para poder expulsar o disco. */
+function release(paths: string[]) {
+  for (const p of paths) void forgetPreviewsOf(p);
+}
+function forgetPreviewsOf(p: string) {
+  // Dá tempo a que o visor desmonte o reprodutor (que é quen mantén aberto o ficheiro).
+  return new Promise<void>((resolve) =>
+    setTimeout(() => {
+      if (get(files).some((f) => f.path === p)) return resolve();
+      void engine.releaseFile(p).catch(() => {});
+      void engine.forgetPreviews(p).catch(() => {});
+      resolve();
+    }, 350),
+  );
+}
+
+export async function removeFile(path: string) {
+  if (removeGuard.fn && !(await removeGuard.fn([path]))) return;
+  removeFileNow(path);
+  release([path]);
+}
+
+function removeFileNow(path: string) {
   const beforeList = get(files);
   const index = get(files).findIndex((f) => f.path === path);
   if (index >= 0) {
@@ -205,9 +248,16 @@ function undoBatch() {
   });
 }
 /** Quita da lista os ficheiros marcados (non se tocan no disco). */
-export function removeChecked() {
+export async function removeChecked() {
   const set = get(checked);
   const list = get(files);
+  if (removeGuard.fn && !(await removeGuard.fn([...set]))) return;
+  const gonePaths = [...set];
+  removeCheckedNow(set, list);
+  release(gonePaths);
+}
+
+function removeCheckedNow(set: Set<string>, list: FileEntry[]) {
   const gone = list.map((entry, index) => ({ entry, index })).filter((x) => set.has(x.entry.path));
   if (!gone.length) return;
   lastBatch = gone;
@@ -219,8 +269,10 @@ export function removeChecked() {
   toast(tr("{n} {n:ficheiro desapareceu|ficheiros desapareceron} da lista ({n:segue|seguen} onde {n:estaba|estaban}). Foi sen querer?", { n: gone.length }), { action: { label: tr("Desfacer"), run: undoBatch } });
 }
 
-export function clearAll() {
+export async function clearAll() {
   const beforeList = get(files);
+  if (removeGuard.fn && !(await removeGuard.fn(beforeList.map((f) => f.path)))) return;
+  release(beforeList.map((f) => f.path));
   if (beforeList.length) noteAction("O trasno baleirou a lista de ficheiros", undefined, () => restoreFiles(beforeList));
   files.set([]);
   checked.set(new Set());
@@ -427,11 +479,21 @@ export const imageSlice = writable<{ cols: number; rows: number; byColumns: bool
 
 const SESSION_KEY = "arquivos-do-trasno.session";
 let restored = false;
+/** Se a lista de ficheiros se lembra ao pechar a app. Por defecto non: así nunca queda aberto un ficheiro dun USB ou dun disco que xa non está. */
+export const rememberFiles = persistedBool("arquivos-do-trasno.lembrar-ficheiros", false);
 
 /** Garda a lista, o ficheiro activo e os marcados cada vez que cambian (só despois de restaurar, para non pisar o gardado). */
 function startSaving() {
   const save = () => {
     if (!restored) return;
+    if (!get(rememberFiles)) {
+      try {
+        localStorage.removeItem(SESSION_KEY);
+      } catch {
+        // sen almacenamento: nada que borrar
+      }
+      return;
+    }
     try {
       localStorage.setItem(
         SESSION_KEY,
@@ -444,13 +506,14 @@ function startSaving() {
   files.subscribe(save);
   activePath.subscribe(save);
   checked.subscribe(save);
+  rememberFiles.subscribe(save);
 }
 startSaving();
 
 /** Volve poñer os ficheiros da última vez que seguen existindo. Chámase unha vez ao abrir a aplicación. */
 export async function restoreSession() {
   try {
-    const raw = localStorage.getItem(SESSION_KEY);
+    const raw = get(rememberFiles) ? localStorage.getItem(SESSION_KEY) : null;
     if (raw) {
       const s = JSON.parse(raw) as { paths?: string[]; active?: string | null; checked?: string[] };
       const alive: string[] = [];

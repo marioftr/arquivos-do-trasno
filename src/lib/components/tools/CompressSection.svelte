@@ -13,11 +13,11 @@
   import LockNote from "../ui/LockNote.svelte";
   import { t, tr } from "../../i18n";
   import { createForm, useForm } from "../../forms";
-  import { createJob } from "../../job";
-  import { savedProfiles, workersFor } from "../../settings";
+  import { createJob, runPool } from "../../job";
+  import { savedProfiles, workersFor, lastVideoProfile } from "../../settings";
   import { PROFILES, profileValues } from "../../videoProfiles";
   import { toast } from "../../toasts";
-  import { samePath, askPath, askDir } from "./shared";
+  import { samePath, askPath, askDir, batchName } from "./shared";
   import Icon from "../Icon.svelte";
   import Slider from "../ui/Slider.svelte";
   import Toggle from "../ui/Toggle.svelte";
@@ -28,6 +28,7 @@
   import { IMAGE_LEVELS, VIDEO_LEVELS } from "../../levels";
   import Levels from "../ui/Levels.svelte";
   import JobStatus from "../ui/JobStatus.svelte";
+  import BatchName from "../ui/BatchName.svelte";
 
   export let selection: FileEntry[];
   export let category: "imaxe" | "video";
@@ -40,7 +41,12 @@
 
   // Perfís de saída para vídeo: cada un fixa a calidade e os axustes de compatibilidade.
   // `deinterlace`: 0 non, 1 só se está entrelazado, 2 sempre (cadencia dobre, como facía o DV orixinal).
-  const initialProfile = isImage ? "custom" : "universal";
+  // Un vídeo novo arranca co último perfil que se usou (e, sen ningún, con «Universal»): non hai que elixilo cada vez.
+  const initialProfile = isImage ? "custom" : (() => {
+    const last = get(lastVideoProfile);
+    return last && last !== "custom" && profileValues(last) ? last : "universal";
+  })();
+  const base = profileValues(initialProfile) ?? PROFILES.custom.v;
   // Opcións segundo a orientación do vídeo: en vertical, as proporcións «de pé».
   $: portrait = !!first && (first as any).width && (first as any).height ? (first as any).height > (first as any).width : false;
   $: DARS = portrait ? ["", "3/4", "9/16", "1/1"] : ["", "4/3", "16/9", "21/9"];
@@ -56,21 +62,22 @@
     pngQuality: 100,
     maxSide: null as number | null,
     profile: initialProfile,
-    deinterlace: PROFILES[initialProfile].v.deinterlace,
-    compat: PROFILES[initialProfile].v.compat,
+    deinterlace: base.deinterlace,
+    compat: base.compat,
     dar: "",
-    codec: PROFILES[initialProfile].v.codec,
-    preset: PROFILES[initialProfile].v.preset,
-    encoder: PROFILES[initialProfile].v.encoder,
-    twoPass: PROFILES[initialProfile].v.twoPass,
-    crf: PROFILES[initialProfile].v.crf,
-    maxHeight: PROFILES[initialProfile].v.maxHeight,
-    audioKbps: PROFILES[initialProfile].v.audioKbps,
+    codec: base.codec,
+    preset: base.preset,
+    encoder: base.encoder,
+    twoPass: base.twoPass,
+    crf: base.crf,
+    maxHeight: base.maxHeight,
+    audioKbps: base.audioKbps,
     videoKbps: 2000,
     sizeValue: 10,
     unit: "MB",
     keepMeta: true,
     keepGps: true,
+    nameTpl: `{nome}${tr("-comprimido")}`,
   }, `comprimir2-${category}`, "compress|" + selection.map((f) => f.path).join("|"));
   $: videoDar.set(isImage ? "" : v.dar ?? "");
   const own = claim("videoDar");
@@ -130,12 +137,13 @@
 
   // Ao escoller un perfil aplícanse os seus valores; despois pódese seguir afinando.
   // Os valores que definen un perfil. Se non coinciden cos do perfil elixido, o perfil pasa a «Personalizado».
-  const keyOf = (f: any) => JSON.stringify([f.mode, f.crf, f.maxHeight, f.audioKbps, f.deinterlace, f.compat, f.dar, f.codec, f.preset, f.encoder, f.mode === "bitrate" ? [f.videoKbps, f.twoPass] : 0]);
+  const keyOf = (f: any) => JSON.stringify([f.mode, f.crf, f.maxHeight, f.audioKbps, f.deinterlace, f.compat, f.dar, f.codec, f.preset, f.mode === "bitrate" ? [f.videoKbps, f.twoPass] : 0]);
   const valuesOf = profileValues;
   /** Elixe un perfil: cambia o perfil e os seus valores dunha soa vez. */
   function pickProfile(id: string) {
     if (isImage) return;
     form.update((f) => ({ ...f, ...(valuesOf(id) ?? {}), profile: id }));
+    lastVideoProfile.set(id);
   }
 
   // ---- perfís gardados polo usuario
@@ -160,6 +168,16 @@
     ...$savedProfiles.map((x) => ({ value: `user:${x.id}`, label: `★ ${x.name}` })),
   ];
   // A «i» do perfil explica cada perfil fixo, un por liña (Personalizado e os teus perfís non levan texto).
+  // Cos perfís fixos (e os gardados) os axustes finos quedan recollidos: elixes o perfil e xa está. «Personalizado» ábreos.
+  let advOpen = false;
+  $: advanced = isImage || v.profile === "custom" || advOpen;
+  $: profileSummary = [
+    v.mode === "bitrate" ? `${v.videoKbps} kbps` : `CRF ${v.crf}`,
+    v.maxHeight ? `${v.maxHeight}p` : $t("tamaño orixinal"),
+    v.deinterlace ? $t("desentrelazado") : "",
+    CODEC_NAMES[v.codec] ?? v.codec,
+    v.encoder !== "cpu" ? encoderName(v.encoder, $t) : "",
+  ].filter(Boolean).join(" · ");
   $: profilesTip = Object.values(PROFILES).filter((p) => p.hint).map((p) => `${$t(p.label)}: ${$t(p.hint ?? "")}`).join(String.fromCharCode(10));
 
   // Nivel de calidade con nome: só conta o valor dos formatos que hai na selección.
@@ -318,39 +336,42 @@
     const files = isImage ? usable : selection;
     const dir = await askDir(files[0].path);
     if (!dir) return;
+    const tpl = v.nameTpl;
     results = files.map((f) => ({ name: f.name, state: "agarda" }));
-    job.busy.set(true);
-    job.text.set(tr(TRASNO.comprimindo));
     job.clear();
     let before = 0;
     let after = 0;
-    let cursor = 0;
-    const worker = async () => {
-      while (cursor < files.length) {
-        const i = cursor++;
-        const f = files[i];
-        try {
-          const dot = f.name.lastIndexOf(".");
-          const base = dot > 0 ? f.name.slice(0, dot) : f.name;
-          const out = await join(dir, `${base}${tr("-comprimido")}.${outExt(f)}`);
-          if (samePath(out, f.path)) throw new Error(tr("Coincidiría co ficheiro orixinal."));
-          const bytes = await compressOne(f, out, false);
-          before += f.size ?? 0;
-          after += bytes;
-          results[i] = { name: f.name, state: "feito", text: `${formatBytes(f.size ?? 0)} → ${formatBytes(bytes)}` };
-        } catch (e) {
-          results[i] = { name: f.name, state: "erro", text: errText(e) };
-        }
-        results = results;
-      }
-    };
-    // As imaxes van de tres en tres; o vídeo codifica de un en un (xa usa todos os núcleos).
-    await Promise.all(Array.from({ length: Math.min(workersFor(isImage ? 3 : 1, !isImage), files.length) }, worker));
-    const bad = results.filter((r) => r.state === "erro").length;
-    job.say(!bad, bad
-      ? tr("Vaites! {bad} de {total} {total:ficheiro|ficheiros} {bad:escapóuseme|escapáronseme}.", { bad, total: files.length })
-      : tr("Feito! Comprimín {n} {n:ficheiro|ficheiros} en {dir}: de {from} a {to}.", { n: files.length, dir: fileNameOf(dir), from: formatBytes(before), to: formatBytes(after) }));
-    job.busy.set(false);
+    await job.run(
+      TRASNO.comprimindo,
+      fallo("comprimindo"),
+      async () => {
+        // As imaxes van de tres en tres; o vídeo codifica de un en un (xa usa todos os núcleos).
+        await runPool(
+          files.length,
+          workersFor(isImage ? 3 : 1, !isImage),
+          async (i) => {
+            const f = files[i];
+            let name = batchName(tpl, f, i, files.length);
+            if (samePath(await join(dir, `${name}.${outExt(f)}`), f.path)) name += tr("-comprimido");
+            const out = await engine.uniquePath(await join(dir, `${name}.${outExt(f)}`));
+            const bytes = await compressOne(f, out, false);
+            before += f.size ?? 0;
+            after += bytes;
+            results[i] = { name: f.name, state: "feito", text: `${formatBytes(f.size ?? 0)} → ${formatBytes(bytes)}` };
+            results = results;
+          },
+          (i, e) => {
+            results[i] = { name: files[i].name, state: "erro", text: errText(e) };
+            results = results;
+          },
+        );
+        const bad = results.filter((r) => r.state === "erro").length;
+        if (bad) throw new Error(tr("{bad} de {total} {total:ficheiro|ficheiros} non {bad:saíu|saíron}. Na lista de abaixo ves cales.", { bad, total: files.length }));
+        return tr("Feito! Comprimín {n} {n:ficheiro|ficheiros} en {dir}: de {from} a {to}.", { n: files.length, dir: fileNameOf(dir), from: formatBytes(before), to: formatBytes(after) });
+      },
+      tr("{n} {n:ficheiro|ficheiros}", { n: files.length }),
+      files.map((f) => f.path),
+    );
   }
 </script>
 
@@ -379,6 +400,16 @@
     </div>
   {/if}
 
+  {#if !isImage && v.profile !== "custom"}
+    <div class="profsum">
+      <span class="muted">{profileSummary}</span>
+      <button class="btn ghost" on:click={() => (advOpen = !advOpen)} aria-expanded={advOpen} data-testid="adv-toggle">
+        <Icon name={advOpen ? "chevron-down" : "chevron-right"} size={14} /> {advOpen ? $t("Agochar os axustes avanzados") : $t("Axustes avanzados")}
+      </button>
+    </div>
+  {/if}
+
+  {#if advanced}
   <Segmented
     label={$t("Como se axusta o peso")}
     info={isImage
@@ -463,6 +494,8 @@
     </div>
   {/if}
 
+  {/if}
+
   {#if !multi && !allBlocked}
     <div class="estimate">
       {#if v.mode === "size"}
@@ -514,6 +547,7 @@
   {/if}
 
   {#if multi}
+    <BatchName bind:value={$form.nameTpl} files={isImage ? usable : selection} ext={outExt} disabled={$busy} />
     <button class="btn primary block" on:click={runBatch} disabled={$busy || allBlocked}>
       {isImage ? $t("Comprimir {n} {n:imaxe|imaxes}", { n: usable.length }) : $t("Converter {n} {n:vídeo|vídeos} a MP4", { n: selection.length })}
     </button>
@@ -545,6 +579,7 @@
 <style>
   .warn { margin: 0; font-size: var(--fs-sm); color: var(--accent-pdf); }
   .savewrap { display: flex; flex-direction: column; }
+  .profsum { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; font-size: var(--fs-sm); }
   .savebox { display: flex; gap: 0.4rem; align-items: center; }
   .nameinp { flex: 1; min-width: 0; height: var(--control-h); background: var(--bg-input); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 0.6rem; font: inherit; }
   .nameinp:focus { outline: none; border-color: var(--accent); }
