@@ -38,7 +38,6 @@
   import CommandPalette from "./lib/components/CommandPalette.svelte";
   import Tutorial from "./lib/components/Tutorial.svelte";
   import DownloadDialog from "./lib/components/DownloadDialog.svelte";
-  import DiscDialog from "./lib/components/DiscDialog.svelte";
   import { primeEncoders } from "./lib/videoProfiles";
   import { trasnoFlying } from "./lib/flight";
 
@@ -83,7 +82,7 @@
     (document.activeElement as HTMLElement | null)?.blur?.();
     runItem(id);
   }
-  function openDownloads(tab: "link" | "torrent") {
+  function openDownloads(tab: "link" | "torrent" | "disc") {
     downloadTab.set(tab);
     dialog.set("download");
   }
@@ -118,9 +117,7 @@
     } else trasnoSay($t("O portapapeis non ten ligazóns, rutas nin imaxes."), "warn");
   }
   function runItem(id: ClickAction) {
-    if (id === "add") void escoller();
-    else if (id === "link" || id === "torrent") openDownloads(id);
-    else if (id === "disc") dialog.set("disc");
+    if (id === "link" || id === "torrent" || id === "disc") openDownloads(id);
     else if (id === "palette") dialog.set("palette");
     else if (id === "procs") openHub("procs.running");
     else if (id === "settings") openHub("settings.general");
@@ -455,7 +452,7 @@
       {/if}
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div class="dock" class:open={dockOpen} class:covered={$dialog === "download" || $dialog === "disc" || $trasnoFlying} bind:this={dockEl} on:pointerenter={dockShow} on:focusout={(e) => { if (!dockEl.contains(e.relatedTarget as Node)) dockClose(); }} on:keydown={(e) => e.key === "Escape" && dockClose()} role="group" aria-label="Arquivos do Trasno">
+    <div class="dock" class:open={dockOpen} class:covered={$dialog === "download" || $trasnoFlying} bind:this={dockEl} on:pointerenter={dockShow} on:focusout={(e) => { if (!dockEl.contains(e.relatedTarget as Node)) dockClose(); }} on:keydown={(e) => e.key === "Escape" && dockClose()} role="group" aria-label="Arquivos do Trasno">
       {#each DOCK as it, i}
         <button
           class="rd"
@@ -524,7 +521,7 @@
   </footer>
 
 
-  {#if $dialog === "hub"}<HubDialog />{:else if $dialog === "palette"}<CommandPalette onAdd={escoller} onPaste={pegar} />{:else if $dialog === "download"}<DownloadDialog />{:else if $dialog === "disc"}<DiscDialog />{/if}
+  {#if $dialog === "hub"}<HubDialog />{:else if $dialog === "palette"}<CommandPalette onAdd={escoller} onPaste={pegar} />{:else if $dialog === "download"}<DownloadDialog />{/if}
   {#if $tutorialOpen}<Tutorial />{/if}
   <ToolNeedDialog />
 

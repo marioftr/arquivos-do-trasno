@@ -2975,5 +2975,6 @@
   "{bad} de {total} {total:ficheiro|ficheiros} non {bad:saíu|saíron}. Na lista de abaixo ves cales.": "{bad} of {total} {total:file|files} didn't come out. The list below shows which.",
   "{bad} de {total} {total:imaxe|imaxes} non {bad:saíu|saíron}. Na lista de abaixo ves cales.": "{bad} of {total} {total:image|images} didn't come out. The list below shows which.",
   "{n} {n:imaxe|imaxes}": "{n} {n:image|images}",
-  "Ao abrir, volven os ficheiros da última vez. Apagado, a lista empeza baleira e non queda nada de discos ou USB que xa non teñas.": "On launch, last time's files come back. Off, the list starts empty and nothing is kept about discs or USB drives you no longer have."
+  "Ao abrir, volven os ficheiros da última vez. Apagado, a lista empeza baleira e non queda nada de discos ou USB que xa non teñas.": "On launch, last time's files come back. Off, the list starts empty and nothing is kept about discs or USB drives you no longer have.",
+  "Discos": "Discs"
 }

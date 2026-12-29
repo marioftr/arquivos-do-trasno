@@ -17,7 +17,7 @@ import type { Category } from "./engine";
 import { extensionOf, fileNameOf } from "./formats";
 import { tr } from "./i18n";
 import { toast } from "./toasts";
-import { dialog, discSource } from "./settings";
+import { dialog, discSource, downloadTab } from "./settings";
 
 export interface FileEntry {
   path: string;
@@ -118,7 +118,8 @@ async function takeDiscs(input: string[]): Promise<string[]> {
   const disc = input.find((_, i) => flags[i]);
   if (!disc) return input;
   discSource.set(disc);
-  dialog.set("disc");
+  downloadTab.set("disc");
+  dialog.set("download");
   return input.filter((_, i) => !flags[i]);
 }
 

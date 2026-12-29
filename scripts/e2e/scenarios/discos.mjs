@@ -41,6 +41,13 @@ export default {
     // O menú do trasno ten a entrada e abre a xanela sen disco.
     await app.radial("Copiar un disco");
     c.ok(await app.ev(`!!document.querySelector('[data-testid=disc-dialog]')`), "o menú do trasno abre Copiar un disco");
+    c.ok(await app.ev(`document.querySelector('[data-testid=download-tabs] [aria-checked=true]')?.getAttribute('aria-label')`) === "Discos", "é a pestana Discos da xanela de descargas");
+    await app.ev(`document.querySelector('[data-testid=download-tabs] [aria-label="Torrents"]').click()`);
+    await app.sleep(300);
+    c.ok(!(await app.ev(`!!document.querySelector('[data-testid=disc-dialog]')`)), "co selector, Torrents leva á súa pestana");
+    await app.ev(`document.querySelector('[data-testid=download-tabs] [aria-label="Discos"]').click()`);
+    await app.sleep(500);
+    c.ok(await app.ev(`!!document.querySelector('[data-testid=disc-dialog]')`), "e Discos volve ao disco");
     await app.click("Pechar");
 
     // Soltar o CUE na ventá non o engade como ficheiro: abre a xanela xa co disco lido.

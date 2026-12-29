@@ -30,7 +30,7 @@
     { id: "add", label: $t("Engadir ficheiros"), icon: "plus", run: () => (close(), onAdd()) },
     { id: "download", label: $t("Descargar por ligazón"), icon: "link", run: () => (downloadTab.set("link"), dialog.set("download")) },
     { id: "torrent", label: $t("Descargar torrent"), icon: "magnet", run: () => (downloadTab.set("torrent"), dialog.set("download")) },
-    { id: "disc", label: $t("Copiar un disco"), icon: "disc", run: () => dialog.set("disc") },
+    { id: "disc", label: $t("Copiar un disco"), icon: "disc", run: () => (downloadTab.set("disc"), dialog.set("download")) },
     { id: "paste", label: $t("Pegar do portapapeis"), icon: "paste", run: () => (close(), onPaste()) },
     { id: "procs", label: $t("Procesos"), icon: "layers", run: () => openHub("procs.running") },
     { id: "news", label: $t("Novidades e rexistro de cambios"), icon: "info", run: () => openHub("news.changelog") },

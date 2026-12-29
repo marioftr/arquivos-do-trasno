@@ -15,7 +15,6 @@
   import { missingOf, type Need } from "../models";
   import { VIDEO_LEVELS } from "../levels";
   import { askDir } from "./tools/shared";
-  import Modal from "./ui/Modal.svelte";
   import TextField from "./ui/TextField.svelte";
   import NumberField from "./ui/NumberField.svelte";
   import SelectField from "./ui/SelectField.svelte";
@@ -410,10 +409,11 @@
   $: audioCount = selected.size;
   $: dvdCount = picked.size;
   $: totalBytes = info?.bytes ? formatBytes(info.bytes) : "";
+  /** Se o disco ten unha lista de pistas ou títulos: a xanela de fóra ponse máis ancha. */
+  export let wide = false;
   $: wide = !!info && !opening && ((info.kind === "audio" && !!info.audio) || (info.kind === "dvd" && !!info.dvd && info.dvd.titles.length > 1));
 </script>
 
-<Modal title={$t("Copiar un disco")} width={wide ? "960px" : "520px"} maxHeight="620px" mascot onClose={() => dialog.set(null)}>
   <div class="form" class:wide data-testid="disc-dialog">
     <div class="top">
       <SelectField label={$t("Disco")} value={source} options={sourceOptions} on:change={(e) => pick(e.detail)} />
@@ -553,7 +553,6 @@
       {/if}
     </div>
   </div>
-</Modal>
 
 <style>
   .form { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "side" "opts"; gap: 0.85rem; width: 100%; }

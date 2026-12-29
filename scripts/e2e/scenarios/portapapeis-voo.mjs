@@ -13,7 +13,7 @@ export default {
     // O portapapeis do sistema (o que le o botón), non o do webview.
     const copy = (text) => (spawnSync("powershell", ["-NoProfile", "-Command", `Set-Clipboard -Value '${text.replace(/'/g, "''")}'`]).status === 0 ? "ok" : "erro");
 
-    c.ok((await app.ev(`[...document.querySelectorAll('.dock .rd')].map(b=>b.getAttribute('aria-label')).slice(4).join()`)) === "Descargar torrent,Comentario do trasno,Copiar un disco,Buscar", "o círculo exterior: torrent, comentario, disco e buscar");
+    c.ok((await app.ev(`[...document.querySelectorAll('.dock .rd')].map(b=>b.getAttribute('aria-label')).slice(4).join()`)) === "Descargar torrent,Copiar un disco,Buscar", "o círculo exterior: torrent, disco e buscar");
     // O portapapeis xa non ten botón no menú: Ctrl+V (fóra dun campo de texto).
     const paste = () => app.ev(`document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'v',ctrlKey:true,bubbles:true}))`);
 

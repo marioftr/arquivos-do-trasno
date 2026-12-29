@@ -131,13 +131,13 @@ export const workersFor = (auto: number, video = false): number => {
 };
 
 /** Que xanela modal está aberta: o centro (procesos, axustes, novidades, créditos) ou o buscador de accións. */
-export const dialog = writable<"hub" | "palette" | "download" | "disc" | null>(null);
+export const dialog = writable<"hub" | "palette" | "download" | null>(null);
 /** Ligazón que traía o portapapeis: Descargar por ligazón colleaa ao abrirse. */
 export const pastedLink = writable("");
 /** O disco (unidade, ISO, CUE ou cartafol) que se acaba de soltar na app: Discos ábrese xa con el. */
 export const discSource = writable("");
 /** Que pestana abre a xanela de descargas: ligazóns (yt-dlp) ou torrents. */
-export const downloadTab = writable<"link" | "torrent">("link");
+export const downloadTab = writable<"link" | "torrent" | "disc">("link");
 /** O titorial: na primeira execución sae primeiro a benvida («welcome») e, se a persoa quere, os pasos; desde Axustes vai directo aos pasos. */
 const TUTORIAL_KEY = "arquivos-do-trasno.tutorial-visto";
 export const tutorialOpen = writable<false | "welcome" | "steps">(false);

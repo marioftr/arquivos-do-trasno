@@ -18,7 +18,7 @@ export default {
     await app.ev(`[...document.querySelectorAll('.dock .rd')].find(b=>b.getAttribute('aria-label')==='Descargar por ligazón')?.dispatchEvent(new PointerEvent('pointerenter',{bubbles:false}))`);
     await app.sleep(400);
     await app.shot("ext-radial.png");
-    c.ok(await app.ev(`[...document.querySelectorAll('.dock .rd')].map(b=>b.getAttribute('aria-label')).join()`) === "Engadir ficheiros,Descargar por ligazón,Procesos,Axustes,Descargar torrent,Comentario do trasno,Copiar un disco,Buscar", "o menú ten Engadir, Ligazón, Procesos e Axustes por dentro; Torrent, Comentario e Buscar por fóra, e Copiar un disco no círculo máis externo");
+    c.ok(await app.ev(`[...document.querySelectorAll('.dock .rd')].map(b=>b.getAttribute('aria-label')).join()`) === "Comentario do trasno,Descargar por ligazón,Procesos,Axustes,Descargar torrent,Copiar un disco,Buscar", "o menú ten Comentario, Ligazón, Procesos e Axustes por dentro; Torrent, Copiar un disco e Buscar por fóra");
     await app.radial("Axustes");
     await app.click("Extensións");
     await app.shot("ext-axustes.png");

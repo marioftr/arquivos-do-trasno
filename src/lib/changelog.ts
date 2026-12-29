@@ -20,6 +20,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.5.2",
+    date: "2026-12-29",
+    title: { gl: "Discos na xanela de descargas", es: "Discos en la ventana de descargas", en: "Discs in the downloads window" },
+    changes: [
+      { kind: "better", gl: "Copiar un disco é a terceira pestana de Descargar, con Ligazóns e Torrents.", es: "Copiar un disco es la tercera pestaña de Descargar, con Enlaces y Torrents.", en: "Copy a disc is the third tab of Download, next to Links and Torrents." },
+      { kind: "better", gl: "Menú do trasno: o comentario pasa ao círculo interior e sae Engadir ficheiros.", es: "Menú del trasno: el comentario pasa al círculo interior y sale Añadir archivos.", en: "Trasno menu: the comment moves to the inner ring and Add files is gone." },
+    ],
+  },
+  {
     version: "0.5.1",
     date: "2026-12-29",
     title: { gl: "Discos, lotes e lista de ficheiros", es: "Discos, lotes y lista de archivos", en: "Discs, batches and file list" },

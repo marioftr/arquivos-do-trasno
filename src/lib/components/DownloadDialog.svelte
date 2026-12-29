@@ -19,6 +19,7 @@
   import Segmented from "./ui/Segmented.svelte";
   import SelectField from "./ui/SelectField.svelte";
   import ExtensionGate from "./ui/ExtensionGate.svelte";
+  import DiscPanel from "./DiscPanel.svelte";
 
   /** Descargas: vídeo ou audio por ligazón con yt-dlp (pestana Ligazóns) ou un torrent, ligazón magnet ou ficheiro .torrent, co cliente integrado (pestana Torrents).
    *  A descarga segue en segundo plano (procesos) e o resultado entra na lista de ficheiros. */
@@ -45,12 +46,15 @@
   const needs: Need[] = [{ kind: "tool", id: "ytdlp" }, { kind: "tool", id: "ffmpeg" }];
   /** Un torrent non usa yt-dlp nin FFmpeg: só a pestana de ligazóns precisa esas extensións. */
   const isTorrent = (v: string) => /^magnet:\?/i.test(v) || /^https?:\/\/\S+\.torrent([?#]|$)/i.test(v) || /^([a-zA-Z]:[\\/]|\\\\|\/).*\.torrent$/i.test(v);
-  let tab: "link" | "torrent" = get(downloadTab);
+  let tab: "link" | "torrent" | "disc" = get(downloadTab);
   $: torrentMode = tab === "torrent";
-  $: missing = !torrentMode && missingOf(needs, $tools).length > 0;
+  $: discMode = tab === "disc";
+  /** Copiar un disco ten a súa lista de pistas ou títulos: se a leva, a xanela ensánchase. */
+  let discWide = false;
+  $: missing = tab === "link" && missingOf(needs, $tools).length > 0;
   function pickTab(v: string | number) {
     if (v === tab) return;
-    tab = v === "torrent" ? "torrent" : "link";
+    tab = v === "torrent" ? "torrent" : v === "disc" ? "disc" : "link";
     url = "";
   }
   // Un magnet ou un .torrent pegado na pestana de ligazóns leva á dos torrents.
@@ -67,7 +71,7 @@
     }
     void refreshTools().catch(() => {});
     await tick();
-    urlInput?.querySelector("input")?.focus();
+    if (!discMode) urlInput?.querySelector("input")?.focus();
   });
 
   $: try {
@@ -289,16 +293,19 @@
   }
 </script>
 
-<Modal title={torrentMode ? $t("Descargar torrent") : $t("Descargar por ligazón")} width={wide ? "960px" : "520px"} maxHeight="540px" mascot onClose={() => dialog.set(null)}>
+<Modal title={discMode ? $t("Copiar un disco") : torrentMode ? $t("Descargar torrent") : $t("Descargar por ligazón")} width={(discMode ? discWide : wide) ? "960px" : "520px"} maxHeight={discMode ? "620px" : "540px"} mascot onClose={() => dialog.set(null)}>
+  <div data-testid="download-tabs">
+    <Segmented
+      options={[{ value: "link", label: $t("Ligazóns"), icon: "link" }, { value: "torrent", label: $t("Torrents"), icon: "magnet" }, { value: "disc", label: $t("Discos"), icon: "disc" }]}
+      value={tab}
+      on:pick={(e) => pickTab(e.detail)}
+    />
+  </div>
+  {#if discMode}
+    <DiscPanel bind:wide={discWide} />
+  {:else}
   <div class="form" class:wide>
     <div class="top">
-      <div data-testid="download-tabs">
-        <Segmented
-          options={[{ value: "link", label: $t("Ligazóns"), icon: "link" }, { value: "torrent", label: $t("Torrents"), icon: "magnet" }]}
-          value={tab}
-          on:pick={(e) => pickTab(e.detail)}
-        />
-      </div>
       <div class="urlrow">
         <div class="grow" bind:this={urlInput} role="presentation" on:keydown={(e) => e.key === "Enter" && search()}>
           <TextField label={torrentMode ? $t("Ligazón magnet ou ficheiro .torrent") : $t("Ligazón")} bind:value={url} placeholder={torrentMode ? "magnet:?…" : "https://…"} disabled={$busy} />
@@ -384,6 +391,7 @@
       {/if}
     </div>
   </div>
+  {/if}
 </Modal>
 
 <style>

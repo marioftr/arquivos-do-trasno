@@ -2975,5 +2975,6 @@
   "{bad} de {total} {total:ficheiro|ficheiros} non {bad:saíu|saíron}. Na lista de abaixo ves cales.": "{bad} de {total} {total:archivo|archivos} no {bad:salió|salieron}. En la lista de abajo ves cuáles.",
   "{bad} de {total} {total:imaxe|imaxes} non {bad:saíu|saíron}. Na lista de abaixo ves cales.": "{bad} de {total} {total:imagen|imágenes} no {bad:salió|salieron}. En la lista de abajo ves cuáles.",
   "{n} {n:imaxe|imaxes}": "{n} {n:imagen|imágenes}",
-  "Ao abrir, volven os ficheiros da última vez. Apagado, a lista empeza baleira e non queda nada de discos ou USB que xa non teñas.": "Al abrir, vuelven los archivos de la última vez. Apagado, la lista empieza vacía y no queda nada de discos o USB que ya no tengas."
+  "Ao abrir, volven os ficheiros da última vez. Apagado, a lista empeza baleira e non queda nada de discos ou USB que xa non teñas.": "Al abrir, vuelven los archivos de la última vez. Apagado, la lista empieza vacía y no queda nada de discos o USB que ya no tengas.",
+  "Discos": "Discos"
 }
