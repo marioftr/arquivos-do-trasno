@@ -10,6 +10,9 @@ use crate::tools_install::{self, Tool};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+/// Fragmentos que yt-dlp baixa á vez nos vídeos por anacos (HLS/DASH, como VK Vídeo): un a un vai moi lento.
+const FRAGMENTS_AT_ONCE: &str = "12";
+
 /// Máximo de vídeos dunha lista que se amosan.
 const MAX_ENTRIES: usize = 500;
 
@@ -394,7 +397,7 @@ fn download_part(url: &str, dir: &Path, o: &DownloadOptions, base: f64, span: f6
     let listing = work.path().join("resultado.txt");
 
     let mut cmd = base_command(&exe);
-    cmd.arg("--no-mtime").arg("--windows-filenames").arg("--newline").arg("--retries").arg("5").arg("--ffmpeg-location").arg(&ffmpeg_bin);
+    cmd.arg("--no-mtime").arg("--windows-filenames").arg("--newline").arg("--retries").arg("5").arg("--fragment-retries").arg("10").arg("--concurrent-fragments").arg(FRAGMENTS_AT_ONCE).arg("--ffmpeg-location").arg(&ffmpeg_bin);
     cmd.arg("-P").arg(format!("home:{}", dir.display())).arg("-P").arg(format!("temp:{}", work.path().display()));
     cmd.arg("-o").arg("%(title).150B [%(id)s].%(ext)s");
     cmd.arg("--progress-template").arg("download:TRASNO-PROGRESO %(progress._percent_str)s");

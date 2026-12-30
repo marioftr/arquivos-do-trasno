@@ -20,6 +20,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.5.3",
+    date: "2026-12-30",
+    title: { gl: "Descargas por ligazón máis rápidas", es: "Descargas por enlace más rápidas", en: "Faster link downloads" },
+    changes: [
+      { kind: "better", gl: "Os vídeos por anacos (VK, HLS, DASH) baixan varios anacos á vez, moito máis rápido.", es: "Los vídeos por trozos (VK, HLS, DASH) bajan varios trozos a la vez, mucho más rápido.", en: "Chunked videos (VK, HLS, DASH) download several chunks at once, much faster." },
+      { kind: "fixed", gl: "«Orixinal» baixa a calidade que di a lista, a mesma que elixila á man.", es: "«Orixinal» baja la calidad que dice la lista, la misma que elegirla a mano.", en: "“Original” downloads the quality the list shows, same as picking it by hand." },
+    ],
+  },
+  {
     version: "0.5.2",
     date: "2026-12-29",
     title: { gl: "Discos na xanela de descargas", es: "Discos en la ventana de descargas", en: "Discs in the downloads window" },

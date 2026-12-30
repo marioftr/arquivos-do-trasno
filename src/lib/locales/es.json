@@ -2051,7 +2051,6 @@
   "Quedou o {p} % da imaxe; o resto era fondo.": "Ha quedado el {p} % de la imagen; el resto era fondo.",
   "Quitar fondo": "Quitar fondo",
   "Quitar o fondo das imaxes.": "Quitar el fondo de las imágenes.",
-  "Se non hai ese tamaño, descárgase o máis alto que haxa por debaixo.": "Si no hay ese tamaño, se descarga el más alto que haya por debajo.",
   "Subtítulos (SRT)": "Subtítulos (SRT)",
   "Subtítulos web (VTT)": "Subtítulos web (VTT)",
   "Tamén se aceptan ao carón do executable da app (ffmpeg.exe, ffprobe.exe, mkvmerge.exe, whisper-cli.exe, yt-dlp.exe).": "También se aceptan junto al ejecutable de la app (ffmpeg.exe, ffprobe.exe, mkvmerge.exe, whisper-cli.exe, yt-dlp.exe).",
@@ -2976,5 +2975,6 @@
   "{bad} de {total} {total:imaxe|imaxes} non {bad:saíu|saíron}. Na lista de abaixo ves cales.": "{bad} de {total} {total:imagen|imágenes} no {bad:salió|salieron}. En la lista de abajo ves cuáles.",
   "{n} {n:imaxe|imaxes}": "{n} {n:imagen|imágenes}",
   "Ao abrir, volven os ficheiros da última vez. Apagado, a lista empeza baleira e non queda nada de discos ou USB que xa non teñas.": "Al abrir, vuelven los archivos de la última vez. Apagado, la lista empieza vacía y no queda nada de discos o USB que ya no tengas.",
-  "Discos": "Discos"
+  "Discos": "Discos",
+  "«Orixinal» é a mellor calidade da lista. Se non hai o tamaño que pides, baixa o máis alto por debaixo.": "«Orixinal» es la mejor calidad de la lista. Si no hay el tamaño que pides, baja el más alto por debajo."
 }

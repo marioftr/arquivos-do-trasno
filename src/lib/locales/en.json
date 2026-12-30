@@ -2051,7 +2051,6 @@
   "Quedou o {p} % da imaxe; o resto era fondo.": "{p} % of the image was kept; the rest was background.",
   "Quitar fondo": "Remove background",
   "Quitar o fondo das imaxes.": "Removing the background of images.",
-  "Se non hai ese tamaño, descárgase o máis alto que haxa por debaixo.": "If that size isn't available, the highest one below it is downloaded.",
   "Subtítulos (SRT)": "Subtitles (SRT)",
   "Subtítulos web (VTT)": "Web subtitles (VTT)",
   "Tamén se aceptan ao carón do executable da app (ffmpeg.exe, ffprobe.exe, mkvmerge.exe, whisper-cli.exe, yt-dlp.exe).": "They are also picked up next to the app's executable (ffmpeg.exe, ffprobe.exe, mkvmerge.exe, whisper-cli.exe, yt-dlp.exe).",
@@ -2976,5 +2975,6 @@
   "{bad} de {total} {total:imaxe|imaxes} non {bad:saíu|saíron}. Na lista de abaixo ves cales.": "{bad} of {total} {total:image|images} didn't come out. The list below shows which.",
   "{n} {n:imaxe|imaxes}": "{n} {n:image|images}",
   "Ao abrir, volven os ficheiros da última vez. Apagado, a lista empeza baleira e non queda nada de discos ou USB que xa non teñas.": "On launch, last time's files come back. Off, the list starts empty and nothing is kept about discs or USB drives you no longer have.",
-  "Discos": "Discs"
+  "Discos": "Discs",
+  "«Orixinal» é a mellor calidade da lista. Se non hai o tamaño que pides, baixa o máis alto por debaixo.": "“Original” is the best quality in the list. If the size you pick isn't available, the highest one below it is downloaded."
 }

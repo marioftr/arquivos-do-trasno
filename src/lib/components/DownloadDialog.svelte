@@ -267,7 +267,7 @@
     const start = await downloadDir().catch(() => "");
     const dir = await askDir(start ? await join(start, "x") : url, start || undefined);
     if (!dir) return;
-    const options: engine.DownloadOptions = { kind, maxHeight: kind === "video" && height ? height : null, container, audioFormat: audio, audioKbps: kind === "audio" && !lossless && kbps ? kbps : null };
+    const options: engine.DownloadOptions = { kind, maxHeight: kind === "video" && (height || chosen?.height) ? height || chosen!.height : null, container, audioFormat: audio, audioKbps: kind === "audio" && !lossless && kbps ? kbps : null };
     const title = info?.title || hostOf(url);
     const paths: string[] = [];
     trasnoLeave.set({ ticket: $t("Descargando…") });
@@ -373,7 +373,7 @@
         />
         {#if kind === "video"}
           <Segmented label={$t("Formato")} options={[{ value: "mp4", label: "MP4" }, { value: "mkv", label: "MKV" }]} bind:value={container} info={$t("MP4 vai en case todos os reprodutores. MKV garda o vídeo tal como está en internet, sen recodificar, e pode levar códecs máis esixentes.")} />
-          <SelectField label={$t("Calidade")} bind:value={height} options={videoOptions} def={0} hint={$t("Se non hai ese tamaño, descárgase o máis alto que haxa por debaixo.")} />
+          <SelectField label={$t("Calidade")} bind:value={height} options={videoOptions} def={0} hint={$t("«Orixinal» é a mellor calidade da lista. Se non hai o tamaño que pides, baixa o máis alto por debaixo.")} />
           <p class="format muted" data-testid="video-format">{$t("Sairá en")} <strong>{videoFormat.filter(Boolean).join(" · ")}</strong>{videoSize ? ` · ${videoSize}` : ""}</p>
         {:else}
           <SelectField label={$t("Formato")} bind:value={audio} def="mp3" options={audioFormats} />
