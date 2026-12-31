@@ -20,6 +20,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.5.4",
+    date: "2026-12-31",
+    title: { gl: "Copiar discos con máis seguranza", es: "Copiar discos con más seguridad", en: "Safer disc copying" },
+    changes: [
+      { kind: "fixed", gl: "Un DVD gravado en casa xa non sae como «protexido»: só o é se está cifrado de verdade.", es: "Un DVD grabado en casa ya no sale como «protegido»: solo lo es si está cifrado de verdad.", en: "A home-burned DVD no longer shows as “protected”: only if it is really encrypted." },
+      { kind: "fixed", gl: "Un negro ou unha pausa no medio xa non corta a copia: sae o título enteiro.", es: "Un negro o una pausa en medio ya no corta la copia: sale el título entero.", en: "A black stretch or pause in the middle no longer cuts the copy: the whole title comes out." },
+      { kind: "better", gl: "Os DVD saen en MP4 por defecto, xa convertidos e listos para ver.", es: "Los DVD salen en MP4 por defecto, ya convertidos y listos para ver.", en: "DVDs come out as MP4 by default, already converted and ready to play." },
+      { kind: "better", gl: "Nun disco cifrado téntase sempre e úsase libdvdcss se está (tamén a de VLC).", es: "En un disco cifrado se intenta siempre y se usa libdvdcss si está (también la de VLC).", en: "An encrypted disc is always tried, using libdvdcss if found (VLC's too)." },
+      { kind: "new", gl: "Nun disco de datos pódense engadir á lista os ficheiros que leva.", es: "En un disco de datos se pueden añadir a la lista los archivos que lleva.", en: "On a data disc you can add its files to the list." },
+      { kind: "better", gl: "Un lote pódese despregar en Procesos para ver cada ficheiro e o seu resultado.", es: "Un lote se puede desplegar en Procesos para ver cada archivo y su resultado.", en: "A batch can be expanded in Processes to see each file and its result." },
+    ],
+  },
+  {
     version: "0.5.3",
     date: "2026-12-30",
     title: { gl: "Descargas por ligazón máis rápidas", es: "Descargas por enlace más rápidas", en: "Faster link downloads" },

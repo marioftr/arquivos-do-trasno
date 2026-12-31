@@ -186,13 +186,16 @@
             if (samePath(await join(dir, `${name}.${ext}`), f.path)) name += "-trasno";
             const out = await engine.uniquePath(await join(dir, `${name}.${ext}`));
             const r = await convertOne(f, out, false);
-            results[i] = { name: f.name, state: "feito", text: f.size ? `${formatBytes(f.size)} → ${formatBytes(r.bytes_written)}` : formatBytes(r.bytes_written) };
+            const text = f.size ? `${formatBytes(f.size)} → ${formatBytes(r.bytes_written)}` : formatBytes(r.bytes_written);
+            results[i] = { name: f.name, state: "feito", text };
             results = results;
+            return text;
           },
           (i, e) => {
             results[i] = { name: list[i].name, state: "erro", text: errText(e) };
             results = results;
           },
+          list.map((f) => f.name),
         );
         const bad = results.filter((r) => r.state === "erro").length;
         if (bad) throw new Error(tr("{bad} de {total} {total:ficheiro|ficheiros} non {bad:saíu|saíron}. Na lista de abaixo ves cales.", { bad, total: list.length }));

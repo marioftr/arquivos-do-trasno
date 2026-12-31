@@ -6,6 +6,16 @@ import { call } from "./errors";
 
 export type ProcState = "queued" | "running" | "done" | "error" | "cancelled" | "interrupted";
 
+/** Un ficheiro dun lote: como vai e que saíu. */
+export interface BatchItem {
+  name: string;
+  state: "waiting" | "working" | "done" | "error" | "cancelled";
+  /** De 0 a 1; só se sabe cando o lote traballa de un en un. */
+  progress?: number;
+  /** O resultado (tamaño, aforro…) ou o erro. */
+  text?: string;
+}
+
 export interface Proc {
   id: string;
   title: string;
@@ -19,6 +29,8 @@ export interface Proc {
   ended?: number;
   outputs?: string[];
   detail?: string;
+  /** Os ficheiros, se o traballo é un lote. */
+  items?: BatchItem[];
   updated?: number;
 }
 

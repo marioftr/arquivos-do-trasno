@@ -974,9 +974,9 @@ export type DiscMedia = "empty" | "audio" | "dvd" | "data";
 export interface DriveInfo { letter: string; label: string | null; media: DiscMedia; tracks: number }
 export interface AudioTrackInfo { number: number; sectors: number; seconds: number; title: string; artist: string }
 export interface AudioDisc { tracks: AudioTrackInfo[]; album: string; artist: string; disc_id: string | null; toc: string | null; has_data: boolean }
-export interface DvdStream { index: number; codec: string; lang: string; channels: number }
+export interface DvdStream { index: number; codec: string; lang: string; channels: number; id: number }
 export interface DvdTitle { number: number; seconds: number; chapters: number; width: number; height: number; fps: number; interlaced: boolean; audio: DvdStream[]; subs: DvdStream[] }
-export interface DvdInfo { titles: DvdTitle[]; readable: boolean; css_library: string | null; css_folder: string }
+export interface DvdInfo { titles: DvdTitle[]; readable: boolean; scrambled: boolean; direct: boolean; css_library: string | null; css_folder: string }
 export interface DiscInfo {
   source: string;
   kind: "audio" | "dvd" | "data";
@@ -1019,7 +1019,7 @@ export interface DvdOptions {
   deinterlace: boolean;
   name: string;
 }
-export interface DvdReport { outputs: string[]; folder: string; bytes_written: number }
+export interface DvdReport { outputs: string[]; folder: string; bytes_written: number; direct: number[]; short: { number: number; expected: number; got: number }[]; locked: boolean }
 export interface IsoReport { output: string; bytes_written: number; lost: number }
 export const discDrives = (): Promise<DriveInfo[]> => call("disc_drives");
 export const discOpen = (source: string): Promise<DiscInfo> => call("disc_open", { source });

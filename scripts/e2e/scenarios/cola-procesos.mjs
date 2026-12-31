@@ -13,6 +13,9 @@ async function start(app, file, slow = false) {
   await app.open(file);
   await app.click("Converter");
   if (slow) {
+    // Os axustes finos (códec…) están recollidos cos perfís fixos: ábrense.
+    await app.waitFor(`!!document.querySelector('[data-testid=adv-toggle]') || !!document.querySelector('select[aria-label="Códec"]')`, "os axustes do vídeo");
+    await app.ev(`document.querySelector('[data-testid=adv-toggle]')?.getAttribute('aria-expanded')==='false' && document.querySelector('[data-testid=adv-toggle]').click()`);
     await app.waitFor(`document.querySelector('select[aria-label="Códec"]')?.options.length>1`, "o selector de códec", 20000);
     await app.select("Códec", "h265");
   }

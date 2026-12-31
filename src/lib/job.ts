@@ -8,7 +8,7 @@ import { errText, isCancelled, missingToolOf, outputHook } from "./errors";
 import { requestTool } from "./toolinstall";
 import { beginJob, cancelJob } from "./engine";
 import { ask } from "@tauri-apps/plugin-dialog";
-import { track, refreshProcs, type Tracker } from "./procs";
+import { track, refreshProcs, type Tracker, type BatchItem } from "./procs";
 import { files, activePath, checked, removeGuard } from "./files";
 import { noteAction, liveProgress, trasnoSay, jobEnd, trasnoDone } from "./agent";
 
@@ -26,7 +26,7 @@ export interface Job {
   clear: () => void;
 }
 
-let active: { tracker: Tracker; progress: Writable<number | null> } | null = null;
+let active: { tracker: Tracker; progress: Writable<number | null>; items: BatchItem[] | null } | null = null;
 
 // ---- cola: o motor só leva un traballo da app á vez (a cancelación, a pausa e o avance son únicos), así que os demais agardan a súa vez
 export interface Queued {
@@ -105,20 +105,31 @@ export function retry(id: string) {
 }
 
 /** Lote en marcha: o avance do motor (que é do ficheiro actual) repártese entre todos os ficheiros. */
-let batch: { total: number; done: number; top: number } | null = null;
+let batch: { total: number; done: number; top: number; items: BatchItem[] | null } | null = null;
+
+/** Garda o estado dos ficheiros do lote no proceso (e polo tanto en Procesos e no historial). */
+function publishItems() {
+  if (!active || !batch?.items) return;
+  active.items = batch.items.map((i) => ({ ...i }));
+  active.tracker.update({ items: active.items });
+}
 
 /** Chámase cando chega un aviso de progreso do motor: vai ao traballo da app que estea en marcha. */
 export function reportProgress(f: number) {
   if (!active) return;
+  const own = Math.min(1, Math.max(0, f));
   if (batch) {
     // Con varios ficheiros á vez os avisos mestúranse: o total só sobe, nunca vai para atrás.
-    const v = Math.min(0.999, (batch.done + Math.min(1, Math.max(0, f))) / batch.total);
+    const v = Math.min(0.999, (batch.done + own) / batch.total);
     batch.top = Math.max(batch.top, v);
     f = batch.top;
+    // Se o lote vai de un en un, o avance do motor é o dese ficheiro; con varios á vez mestúranse e non se amosa.
+    const working = batch.items?.filter((i) => i.state === "working");
+    if (working?.length === 1) working[0].progress = own;
   }
   active.progress.set(f);
   liveProgress.set(f);
-  active.tracker.update({ progress: f });
+  active.tracker.update(batch?.items ? { progress: f, items: batch.items.map((i) => ({ ...i })) } : { progress: f });
 }
 
 /** Avance dun traballo de varios pasos que o motor non mide (p. ex. páxina a páxina): de 0 a 1. */
@@ -129,25 +140,47 @@ export const stepProgress = (f: number) => reportProgress(f);
  * cancelar). `step` fai un ficheiro e lanza se falla: `failed` anota o erro e o lote segue cos demais. Se se cancela, non empeza ningún máis e
  * lanza o erro de cancelación para que `run` o trate como tal.
  */
-export async function runPool(total: number, workers: number, step: (i: number) => Promise<void>, failed: (i: number, e: unknown) => void): Promise<void> {
+export async function runPool(
+  total: number,
+  workers: number,
+  step: (i: number) => Promise<string | void>,
+  failed: (i: number, e: unknown) => void,
+  names?: string[],
+): Promise<void> {
   let cursor = 0;
   let cancelled: unknown = null;
-  batch = { total, done: 0, top: 0 };
+  const items: BatchItem[] | null = names ? names.slice(0, total).map((name) => ({ name, state: "waiting" })) : null;
+  batch = { total, done: 0, top: 0, items };
+  publishItems();
   try {
     const worker = async () => {
       while (!cancelled && cursor < total) {
         const i = cursor++;
+        if (items?.[i]) {
+          items[i] = { ...items[i], state: "working", progress: 0 };
+          publishItems();
+        }
         try {
-          await step(i);
+          const text = await step(i);
+          if (items?.[i]) items[i] = { name: items[i].name, state: "done", text: typeof text === "string" ? text.slice(0, 200) : undefined };
         } catch (e) {
-          if (isCancelled(e)) cancelled = e;
-          else failed(i, e);
+          if (isCancelled(e)) {
+            cancelled = e;
+            if (items?.[i]) items[i] = { name: items[i].name, state: "cancelled" };
+          } else {
+            failed(i, e);
+            if (items?.[i]) items[i] = { name: items[i].name, state: "error", text: errText(e).slice(0, 300) };
+          }
         }
         if (batch) batch.done++;
+        publishItems();
       }
     };
     await Promise.all(Array.from({ length: Math.max(1, Math.min(workers, total)) }, worker));
   } finally {
+    // Os que quedaron sen empezar tras cancelar contan como cancelados, non como «agardando».
+    if (cancelled && items) for (let i = 0; i < items.length; i++) if (items[i].state === "waiting" || items[i].state === "working") items[i] = { name: items[i].name, state: "cancelled" };
+    publishItems();
     batch = null;
   }
   if (cancelled) throw cancelled;
@@ -198,7 +231,7 @@ export function createJob(): Job {
       running = true;
       text.set(tr(working));
       await beginJob().catch(() => {});
-      active = { tracker, progress };
+      active = { tracker, progress, items: null };
       setTimeout(refreshProcs, 250);
       noteAction("O trasno comezou o traballo de «{name}»", { name: name ?? "" });
       const outs: string[] = [];
@@ -210,8 +243,9 @@ export function createJob(): Job {
         const done = await job();
         // O resultado (tamaño, aforro...) di o trasno e queda no historial, cos botóns dos ficheiros que deixou.
         const info = done ? String(done) : "";
-        if (info) noteAction(info, undefined, undefined, undefined, outs.length ? [...outs] : undefined);
-        else noteAction("O trasno rematou o traballo de «{name}»", { name: name ?? "" }, undefined, undefined, outs.length ? [...outs] : undefined);
+        const items = active?.items ?? undefined;
+        if (info) noteAction(info, undefined, undefined, undefined, outs.length ? [...outs] : undefined, false, items);
+        else noteAction("O trasno rematou o traballo de «{name}»", { name: name ?? "" }, undefined, undefined, outs.length ? [...outs] : undefined, false, items);
         tracker.finish("done", { detail: done ? String(done).slice(0, 200) : undefined });
         jobEnd.set({ kind: "done", title: name ?? tr("Traballo"), at: Date.now() });
         if (info) trasnoSay(info, "info", 16000);
@@ -220,7 +254,7 @@ export function createJob(): Job {
         // Cancelar non é un fallo: sen frase de «tropezou».
         if (isCancelled(e)) {
           trasnoSay(tr("Traballo cancelado. Deixei todo ordenado, sen ficheiros a medias."), "info", 8000);
-          noteAction("O trasno cancelou o traballo de «{name}»", { name: name ?? "" });
+          noteAction("O trasno cancelou o traballo de «{name}»", { name: name ?? "" }, undefined, undefined, undefined, false, active?.items ?? undefined);
           tracker.finish("cancelled");
           addRetry(tracker.id, name ?? tr("Traballo"), "cancelled", () => this.run(working, fail, job, title, paths));
           jobEnd.set({ kind: "cancelled", title: name ?? tr("Traballo"), at: Date.now() });
@@ -229,7 +263,7 @@ export function createJob(): Job {
           if (missing) requestTool(missing, undefined, () => void this.run(working, fail, job));
           const full = `${tr(fail)}\n${errText(e)}`;
           trasnoSay(full, "warn", 45000, undefined, { copy: full, notify: true });
-          noteAction("O trasno tropezou co traballo de «{name}»", { name: name ?? "" }, undefined, `${tr(fail)}\n${errText(e)}`);
+          noteAction("O trasno tropezou co traballo de «{name}»", { name: name ?? "" }, undefined, `${tr(fail)}\n${errText(e)}`, undefined, false, active?.items ?? undefined);
           tracker.finish("error", { detail: errText(e).slice(0, 200) });
           if (!missing) addRetry(tracker.id, name ?? tr("Traballo"), "error", () => this.run(working, fail, job, title, paths));
           jobEnd.set({ kind: "error", title: name ?? tr("Traballo"), at: Date.now() });

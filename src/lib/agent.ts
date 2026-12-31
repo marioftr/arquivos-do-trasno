@@ -3,6 +3,7 @@
 
 import { writable, get } from "svelte/store";
 import { tr } from "./i18n";
+import type { BatchItem } from "./procs";
 
 export function persistedBool(key: string, fallback: boolean) {
   let v = fallback;
@@ -34,6 +35,8 @@ export interface Action {
   copy?: string;
   /** Ficheiros que deixou o traballo (para abrilos ou amosalos no cartafol desde o historial). */
   outputs?: string[];
+  /** Os ficheiros, se o traballo foi un lote: como saíu cada un. */
+  items?: BatchItem[];
 }
 /** Cando arrancou esta sesión: os procesos anteriores só se len do historial gardado. */
 export const sessionStart = Date.now();
@@ -43,7 +46,7 @@ export const jobEnd = writable<{ kind: "done" | "cancelled" | "error"; title: st
 export const actions = writable<Action[]>([]);
 /** Ficheiro e menú que hai á vista: os cambios de axustes e anotacións cóntanse con eles («en «foto.png» (Editar)»). */
 export const where = writable<{ file: string; menu: string }>({ file: "", menu: "" });
-export function noteAction(gl: string, vars?: Record<string, string | number>, undo?: () => void, copy?: string, outputs?: string[], here = false) {
+export function noteAction(gl: string, vars?: Record<string, string | number>, undo?: () => void, copy?: string, outputs?: string[], here = false, items?: BatchItem[]) {
   let text = tr(gl, vars);
   if (here) {
     const w = get(where);
@@ -51,7 +54,7 @@ export function noteAction(gl: string, vars?: Record<string, string | number>, u
     else if (w.file) text += ` ${tr("en «{file}»", w)}`;
     else if (w.menu) text += ` ${tr("en {menu}", w)}`;
   }
-  actions.update((l) => (l[0]?.text === text && Date.now() - l[0].at < 4000 ? [{ text, at: Date.now(), undo: l[0].undo ?? undo, copy: copy ?? l[0].copy, outputs: outputs ?? l[0].outputs }, ...l.slice(1)] : [{ text, at: Date.now(), undo, copy, outputs }, ...l].slice(0, 300)));
+  actions.update((l) => (l[0]?.text === text && Date.now() - l[0].at < 4000 ? [{ text, at: Date.now(), undo: l[0].undo ?? undo, copy: copy ?? l[0].copy, outputs: outputs ?? l[0].outputs, items: items ?? l[0].items }, ...l.slice(1)] : [{ text, at: Date.now(), undo, copy, outputs, items }, ...l].slice(0, 300)));
 }
 
 /** Un cambio feito no ficheiro e menú que hai á vista. */

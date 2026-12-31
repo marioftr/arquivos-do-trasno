@@ -8,6 +8,8 @@
   import { fileNameOf } from "../../formats";
   import { toast } from "../../toasts";
   import Icon from "../Icon.svelte";
+  import BatchItems from "./BatchItems.svelte";
+  import type { BatchItem } from "../../procs";
 
   /** Historial único: o que fixo o trasno nesta sesión e os procesos de antes (os das xanelas rápidas e doutras sesións),
    *  a máis antiga arriba. `limit` amosa só as últimas. */
@@ -28,6 +30,15 @@
     undo: boolean;
     copy?: string;
     outputs?: string[];
+    items?: BatchItem[];
+  }
+
+  /** As filas de lote abertas para ver cada ficheiro. */
+  let open = new Set<string>();
+  function flip(key: string) {
+    if (open.has(key)) open.delete(key);
+    else open.add(key);
+    open = new Set(open);
   }
 
   let revertIdx: number | null = null;
@@ -37,7 +48,7 @@
   const dayOf = (n: number) => (new Date(n).toDateString() === new Date().toDateString() ? "" : new Date(n).toLocaleDateString([], { day: "2-digit", month: "2-digit" }));
   const stateLabel = (s: Proc["state"]) => (s === "done" ? tr("Rematado") : s === "error" ? tr("Con erro") : s === "cancelled" ? tr("Cancelado") : tr("Interrompido"));
 
-  $: actionRows = $actions.map((a, i): Row => ({ key: `a${i}|${a.at}|${a.text}`, at: a.at, text: a.text, idx: i, undo: !!a.undo, copy: a.copy, outputs: a.outputs }));
+  $: actionRows = $actions.map((a, i): Row => ({ key: `a${i}|${a.at}|${a.text}`, at: a.at, text: a.text, idx: i, undo: !!a.undo, copy: a.copy, outputs: a.outputs, items: a.items }));
   // Os traballos desta sesión da app xa están contados polas accións; só entran os demais (xanelas rápidas e sesións anteriores).
   $: procRows = $procs
     .filter((p) => p.state !== "running" && p.state !== "queued" && !(p.source === "app" && p.started >= sessionStart))
@@ -48,6 +59,7 @@
       idx: null,
       undo: false,
       outputs: p.outputs,
+      items: p.items,
     }));
   $: rows = (() => {
     const l = [...actionRows, ...procRows].sort((x, y) => x.at - y.at).slice(-limit);
@@ -108,13 +120,17 @@
   <ul use:toEnd>
     {#each rows as r (r.key)}
       <li>
+        <div class="line">
         <button class="hrow" disabled={!r.undo} on:click={() => (revertIdx = r.idx)} title={r.undo ? $t("Desfacer este cambio e os posteriores") : ""}>
           <time class="muted">{hhmm(r.at)}{#if dayOf(r.at)}<small>{dayOf(r.at)}</small>{/if}</time>
           <span class="ht" title={r.text}>{r.text}</span>
           {#if r.undo}<span class="hu"><Icon name="undo" size={14} /></span>{/if}
         </button>
-        {#if r.outputs?.length || r.copy}
+        {#if r.outputs?.length || r.copy || r.items?.length}
           <span class="ract">
+            {#if r.items?.length}
+              <button class="ib" on:click={() => flip(r.key)} aria-expanded={open.has(r.key)} title={open.has(r.key) ? $t("Agochar os ficheiros") : $t("Ver cada ficheiro")} aria-label={open.has(r.key) ? $t("Agochar os ficheiros") : $t("Ver cada ficheiro")} data-testid="batch-toggle"><Icon name={open.has(r.key) ? "chevron-down" : "chevron-right"} size={15} /></button>
+            {/if}
             {#if r.outputs?.length}
               <button class="ib" on:click={() => openOut(r.outputs ?? [])} title={$t("Abrir co programa completo")} aria-label={$t("Abrir co programa completo")}><Icon name="load" size={15} /></button>
               <button class="ib" on:click={() => showOut(r.outputs?.[0] ?? "")} title={$t("Amosar no cartafol")} aria-label={$t("Amosar no cartafol")}><Icon name="folder" size={15} /></button>
@@ -122,6 +138,8 @@
             {#if r.copy}<button class="ib" on:click={() => copyText(r.copy ?? "", r.key)} aria-label={$t("Copiar")} title={$t("Copiar mensaxe")}><Icon name={copied === r.key ? "check" : "copy"} size={14} /></button>{/if}
           </span>
         {/if}
+        </div>
+        {#if r.items?.length && open.has(r.key)}<BatchItems items={r.items} />{/if}
       </li>
     {/each}
   </ul>
@@ -131,7 +149,8 @@
 
 <style>
   ul { margin: 0; padding: 0; list-style: none; }
-  li { display: flex; align-items: center; }
+  li { display: flex; flex-direction: column; }
+  .line { display: flex; align-items: center; }
   .hrow { flex: 1; min-width: 0; display: grid; grid-template-columns: 3.4rem 1fr auto; align-items: center; gap: 0.6rem; padding: 0.55rem 0.5rem 0.55rem 0.9rem; background: none; border: none; border-radius: 0; color: var(--text); text-align: left; font-size: var(--fs-sm); }
   .hrow:disabled { cursor: default; }
   .hrow:hover:not(:disabled) { background: var(--bg-hover); }

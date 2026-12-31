@@ -34,21 +34,39 @@ pub fn copy(source: &str, dir: &Path, name: &str) -> Result<IsoReport> {
         let mut buf = vec![0u8; (CHUNK * SECTOR) as usize];
         let (mut at, mut lost) = (0u64, 0u32);
         while at < total {
+            // Pausa e cancelar: o traballo non é de FFmpeg, así que se atenden aquí.
+            while ffmpeg::is_paused() && !ffmpeg::cancelled_here() {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
             if ffmpeg::cancelled_here() {
                 return Err(EngineError::Cancelled);
             }
             let n = (total - at).min(CHUNK * SECTOR) as usize;
             let mut ok = false;
-            for _ in 0..3 {
+            for attempt in 0..3 {
                 if matches!(dev.read_at(at, &mut buf[..n]), Ok(g) if g == n) {
                     ok = true;
                     break;
+                }
+                if attempt < 2 {
+                    std::thread::sleep(std::time::Duration::from_millis(40));
                 }
             }
             if !ok {
                 for s in 0..(n as u64 / SECTOR) {
                     let slice = &mut buf[(s * SECTOR) as usize..((s + 1) * SECTOR) as usize];
-                    if !matches!(dev.read_at(at + s * SECTOR, slice), Ok(g) if g as u64 == SECTOR) {
+                    // Un sector malo ás veces sae á segunda ou á terceira: non se dá por perdido á primeira.
+                    let mut got = false;
+                    for attempt in 0..4 {
+                        if matches!(dev.read_at(at + s * SECTOR, slice), Ok(g) if g as u64 == SECTOR) {
+                            got = true;
+                            break;
+                        }
+                        if attempt < 3 {
+                            std::thread::sleep(std::time::Duration::from_millis(30));
+                        }
+                    }
+                    if !got {
                         slice.fill(0);
                         lost += 1;
                     }

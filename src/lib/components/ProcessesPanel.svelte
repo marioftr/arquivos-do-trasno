@@ -9,6 +9,7 @@
   import Icon from "./Icon.svelte";
   import ActionList from "./ui/ActionList.svelte";
   import JobBar from "./ui/JobBar.svelte";
+  import BatchItems from "./ui/BatchItems.svelte";
   import { pausedId } from "../jobui";
 
   let timer: ReturnType<typeof setInterval>;
@@ -19,6 +20,13 @@
   onDestroy(() => clearInterval(timer));
 
   $: running = $procs.filter((p) => p.state === "running");
+  /** Os lotes abertos para ver cada ficheiro. */
+  let open = new Set<string>();
+  function flip(id: string) {
+    if (open.has(id)) open.delete(id);
+    else open.add(id);
+    open = new Set(open);
+  }
   $: histCount = $actions.length + $procs.filter((p) => p.state !== "running" && p.state !== "queued" && !(p.source === "app" && p.started >= sessionStart)).length;
   /** Baleira a lista e o historial gardado. Os ficheiros que deixaron os procesos non se tocan. */
   function clearHistory() {
@@ -47,7 +55,16 @@
       <p class="muted note">{$t("Non hai ningún proceso en marcha. Descanso.")}</p>
     {/if}
     {#each running as p (p.id)}
-      <JobBar proc={p} pct={p.progress} large onCancel={cancel} />
+      <div class="one">
+        <JobBar proc={p} pct={p.progress} large onCancel={cancel} />
+        {#if p.items?.length}
+          <button class="more" on:click={() => flip(p.id)} aria-expanded={open.has(p.id)} data-testid="batch-toggle">
+            <Icon name={open.has(p.id) ? "chevron-down" : "chevron-right"} size={14} />
+            {open.has(p.id) ? $t("Agochar os ficheiros") : $t("Ver cada ficheiro")}
+          </button>
+          {#if open.has(p.id)}<div class="items"><BatchItems items={p.items} /></div>{/if}
+        {/if}
+      </div>
     {/each}
   </section>
 
@@ -96,6 +113,10 @@
   .cnt { font-weight: var(--fw-medium); }
   .hh { display: flex; align-items: center; justify-content: space-between; }
   .note { margin: 0; font-size: var(--fs-sm); }
+  .one { display: flex; flex-direction: column; gap: 0.25rem; }
+  .more { align-self: flex-start; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.3rem; background: none; border: none; color: var(--text-muted); font-size: var(--fs-sm); }
+  .more:hover { color: var(--text); }
+  .items { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-card); }
   .qrow { display: flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0 0.4rem 0 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-card); }
   .qn { width: 1.2rem; font-variant-numeric: tabular-nums; }
   .qt { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-medium); }

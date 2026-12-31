@@ -48,6 +48,21 @@ export default {
     }
     c.ok(!!seen, "o lote aparece nos procesos en marcha", seen ? seen.title : "nada");
     c.ok(!(await app.ev(`document.body.innerText.includes('Sen procesos activos')`)), "a barra non di «Sen procesos activos» mentres traballa");
+    // Cada ficheiro do lote leva o seu estado no proceso, e a lista de procesos deixa abrilo.
+    c.ok(Array.isArray(seen.items) && seen.items.length === 2 && seen.items.every((i) => /^lote[12]\.mp4$/.test(i.name)), "o proceso leva un elemento por ficheiro", JSON.stringify(seen.items));
+    if ((await invoke(app, "proc_list")).some((p) => p.state === "running")) {
+      await app.radial("Procesos");
+      await app.waitFor(`document.querySelector('[data-testid=batch-toggle]') || !document.querySelector('.jb.large')`, "o botón para ver cada ficheiro", 15000);
+      if (await app.ev(`!!document.querySelector('[data-testid=batch-toggle]')`)) {
+        await app.ev(`document.querySelector('[data-testid=batch-toggle]').click()`);
+        await app.sleep(500);
+        const shown = await app.ev(`document.querySelector('[data-testid=batch-items]')?.innerText ?? ''`);
+        c.ok(/lote1\.mp4/.test(shown) && /lote2\.mp4/.test(shown), "desplegado, o lote amosa cada ficheiro", shown.replace(/\n/g, " | "));
+        if (process.env.TRASNO_SHOTS) await app.shot("lotes-procesos.png");
+      }
+      await app.ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`);
+      await app.sleep(400);
+    }
     await app.waitFor(`document.body.innerText.includes('Feito') || document.body.innerText.includes('rematei')`, "rematar o lote", 240000).catch(() => {});
     let done = false;
     for (let i = 0; i < 120 && !done; i++) {
@@ -56,6 +71,9 @@ export default {
     }
     c.ok(done, "os resultados levan o nome elixido (episodio-1, episodio-2)", fs.readdirSync(app.media).filter((f) => /episodio/.test(f)).join(","));
     c.ok(names.every((n) => fs.existsSync(path.join(app.media, n))), "os orixinais seguen no seu sitio");
+    // Rematado, cada ficheiro queda co seu resultado.
+    const fin = (await invoke(app, "proc_list")).find((p) => p.state === "done" && p.items?.length === 2);
+    c.ok(!!fin && fin.items.every((i) => i.state === "done" && /\d/.test(i.text ?? "")), "o lote rematado garda o resultado de cada ficheiro", JSON.stringify(fin?.items));
 
     // Deixar de seleccionar desmarca todo e agocha as caixas.
     await app.ev(`document.querySelector('[data-testid=select-toggle]').click()`);

@@ -245,7 +245,9 @@ fn parse_clock(s: &str) -> Option<f64> {
 }
 
 /// Executa ffmpeg lendo o seu avance (`-progress`) para informar de canto leva feito.
-fn run_ffmpeg_with_progress(bin: PathBuf, args: &[std::ffi::OsString], sink: Option<ProgressSink>, path_prefix: Option<&Path>) -> Result<Output> {
+/// `stall`: se ffmpeg non dá sinal de vida (nin unha liña de avance) en tanto tempo, dáse por atascado e mátase. Serve para os
+/// discos rotos, onde a lectura pode quedar dando voltas sen fin.
+fn run_ffmpeg_with_progress(bin: PathBuf, args: &[std::ffi::OsString], sink: Option<ProgressSink>, path_prefix: Option<&Path>, stall: Option<std::time::Duration>) -> Result<Output> {
     let bg = is_background();
     if !bg && CANCELLED.load(std::sync::atomic::Ordering::SeqCst) {
         return Err(EngineError::Cancelled);
@@ -300,7 +302,28 @@ fn run_ffmpeg_with_progress(bin: PathBuf, args: &[std::ffi::OsString], sink: Opt
     });
     let (offset, span) = *PHASE.lock().unwrap_or_else(|e| e.into_inner());
     let stdout = child.stdout.take().expect("stdout");
+    let alive = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stalled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let started = std::time::Instant::now();
+    let watchdog = stall.map(|limit| {
+        let (alive, done, stalled) = (alive.clone(), done.clone(), stalled.clone());
+        std::thread::spawn(move || {
+            while !done.load(std::sync::atomic::Ordering::SeqCst) {
+                std::thread::sleep(std::time::Duration::from_millis(500));
+                let now = started.elapsed().as_millis() as u64;
+                if PAUSED.load(std::sync::atomic::Ordering::SeqCst) {
+                    alive.store(now, std::sync::atomic::Ordering::SeqCst);
+                } else if now.saturating_sub(alive.load(std::sync::atomic::Ordering::SeqCst)) > limit.as_millis() as u64 {
+                    stalled.store(true, std::sync::atomic::Ordering::SeqCst);
+                    kill_tree(child_id);
+                    break;
+                }
+            }
+        })
+    });
     for line in BufReader::new(stdout).lines().map_while(|l| l.ok()) {
+        alive.store(started.elapsed().as_millis() as u64, std::sync::atomic::Ordering::SeqCst);
         let Some(sink) = &sink else { continue };
         if let Some(v) = line.strip_prefix("out_time_us=") {
             let d = (*EXPECTED.lock().unwrap_or_else(|e| e.into_inner())).unwrap_or(*duration.lock().unwrap_or_else(|e| e.into_inner()));
@@ -310,7 +333,12 @@ fn run_ffmpeg_with_progress(bin: PathBuf, args: &[std::ffi::OsString], sink: Opt
         }
     }
     let status = child.wait().map_err(EngineError::Io)?;
+    done.store(true, std::sync::atomic::Ordering::SeqCst);
+    if let Some(w) = watchdog {
+        let _ = w.join();
+    }
     let stderr = err_thread.join().unwrap_or_default();
+    let stderr = if stalled.load(std::sync::atomic::Ordering::SeqCst) { format!("{stderr}\nA lectura quedou parada e cortéina.") } else { stderr };
     if bg {
         BG_CHILDREN.lock().unwrap_or_else(|e| e.into_inner()).retain(|(p, _)| *p != child_id);
     } else {
@@ -543,13 +571,13 @@ pub(crate) fn prepend_path(dir: &Path) -> std::ffi::OsString {
 pub(crate) fn run_ffmpeg(args: &[std::ffi::OsString]) -> Result<Output> {
     let bin = ffmpeg_path()?;
     let sink = if is_background() { None } else { SINK.lock().unwrap_or_else(|e| e.into_inner()).clone() };
-    run_ffmpeg_with_progress(bin, args, sink, None)
+    run_ffmpeg_with_progress(bin, args, sink, None, None)
 }
 
-/// Como `run_ffmpeg`, pero cun ffmpeg concreto (o completo, para DVD) e cun cartafol de bibliotecas diante no PATH (libdvdcss).
-pub(crate) fn run_ffmpeg_with(bin: &Path, args: &[std::ffi::OsString], path_prefix: Option<&Path>) -> Result<Output> {
+/// Corre un ffmpeg concreto (o completo, para DVD) cun cartafol de bibliotecas diante no PATH (libdvdcss); se pasa `stall` sen dar sinal de vida mátase e dá erro (discos rotos que non se deixan ler).
+pub(crate) fn run_ffmpeg_stall(bin: &Path, args: &[std::ffi::OsString], path_prefix: Option<&Path>, stall: std::time::Duration) -> Result<Output> {
     let sink = if is_background() { None } else { SINK.lock().unwrap_or_else(|e| e.into_inner()).clone() };
-    run_ffmpeg_with_progress(bin.to_path_buf(), args, sink, path_prefix)
+    run_ffmpeg_with_progress(bin.to_path_buf(), args, sink, path_prefix, Some(stall))
 }
 
 pub(crate) fn check_success(output: &Output) -> Result<()> {

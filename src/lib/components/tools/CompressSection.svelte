@@ -357,13 +357,16 @@
             const bytes = await compressOne(f, out, false);
             before += f.size ?? 0;
             after += bytes;
-            results[i] = { name: f.name, state: "feito", text: `${formatBytes(f.size ?? 0)} → ${formatBytes(bytes)}` };
+            const text = `${formatBytes(f.size ?? 0)} → ${formatBytes(bytes)}`;
+            results[i] = { name: f.name, state: "feito", text };
             results = results;
+            return text;
           },
           (i, e) => {
             results[i] = { name: files[i].name, state: "erro", text: errText(e) };
             results = results;
           },
+          files.map((f) => f.name),
         );
         const bad = results.filter((r) => r.state === "erro").length;
         if (bad) throw new Error(tr("{bad} de {total} {total:ficheiro|ficheiros} non {bad:saíu|saíron}. Na lista de abaixo ves cales.", { bad, total: files.length }));

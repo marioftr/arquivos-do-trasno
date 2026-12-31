@@ -9,6 +9,7 @@ mod battery;
 mod battery2;
 mod codificadores;
 mod disc;
+mod dvd;
 mod edit_plan;
 mod extras;
 mod icons;

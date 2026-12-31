@@ -145,6 +145,8 @@ impl EngineError {
                     "bad-cue" => "Non puiden ler ese ficheiro CUE: {detail}",
                     "bad-toc" => "Non puiden ler as pistas do disco. {detail}",
                     "css" => "Este DVD ten protección (CSS) e non o podo ler sen libdvdcss-2.dll. Pona no cartafol das extensións e volve tentalo.",
+                    "css-lib" => "Este DVD ten protección (CSS) e libdvdcss-2.dll non se deixa usar. Comproba que é a versión de 64 bits.",
+                    "unreadable-video" => "Non consigo ler o vídeo deste disco. Límpao e volve tentalo; se é un DVD comercial, pode levar protección (CSS).",
                     "no-dvd-titles" => "Non atopo títulos de vídeo neste disco.",
                     "unreadable" => "O disco non se deixa ler: {detail}",
                     "protected-copy" => "Non puiden copiar o disco tal cal: ten zonas protexidas. Convírteo a MKV ou MP4 en vez de copialo.",

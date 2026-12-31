@@ -9,6 +9,7 @@
   import { errText, outputHook } from "../errors";
   import * as engine from "../engine";
   import { addPaths } from "../files";
+  import { toast } from "../toasts";
   import { fileNameOf, formatBytes, formatClock, TRASNO, fallo, listo } from "../formats";
   import { createJob } from "../job";
   import { trasnoLeave } from "../flight";
@@ -242,7 +243,7 @@
   const hhmm = (s: number) => formatClock(s, 0);
 
   // ---- DVD
-  let dvdFormat = saved.dvdFormat === "mp4" ? "mp4" : "mkv";
+  let dvdFormat = saved.dvdFormat === "mkv" ? "mkv" : "mp4";
   let codec = saved.codec === "h265" ? "h265" : "h264";
   let crf = typeof saved.crf === "number" ? saved.crf : 23;
   let deinterlace = saved.deinterlace !== false;
@@ -255,9 +256,12 @@
     audioLang = "";
     subLang = "";
   }
+  /** Que títulos van marcados de primeiras: se un manda (unha película), só el; se non (un disco gravado con varios vídeos), todos os que non son un anaco solto. */
   function initDvd(d: engine.DvdInfo) {
     const main = [...d.titles].sort((a, b) => b.seconds - a.seconds)[0];
-    picked = new Set(main ? [main.number] : []);
+    const real = d.titles.filter((x) => x.seconds >= 20);
+    const total = real.reduce((a, x) => a + x.seconds, 0);
+    picked = new Set(!main ? [] : real.length > 1 && main.seconds < total * 0.8 ? real.map((x) => x.number) : [main.number]);
   }
   $: mainTitle = info?.dvd ? [...info.dvd.titles].sort((a, b) => b.seconds - a.seconds)[0]?.number : undefined;
   function flipTitle(n: number) {
@@ -304,7 +308,8 @@
   $: needsFull = !!info?.needs_ffmpeg && missingOf(needDvd, $tools).length > 0;
   // Cando se instala o FFmpeg completo, o disco léese outra vez.
   $: if (info?.needs_ffmpeg && $tools?.ffmpegfull) void load();
-  $: needsCss = !!info && info.kind === "dvd" && !needsFull && (info.css || (!!info.dvd && !info.dvd.readable && !info.dvd.css_library));
+  // Protegido só se os sectores do vídeo van cifrados de verdade; un disco que non se le por outra causa non é «protexido».
+  $: needsCss = !!info && info.kind === "dvd" && !needsFull && info.css;
   $: unreadable = !!info?.dvd && !info.dvd.readable && !needsCss;
   async function openCss() {
     await engine.discOpenCssFolder().catch(() => {});
@@ -370,8 +375,22 @@
     await go(info!.label, async () => {
       const r = await engine.discRipDvd(source, dir, list, options);
       for (const p of r.outputs) outputHook.fn?.(p);
-      return { text: `${listo()} ${tr("{n} {n:título|títulos}", { n: r.outputs.length })} · ${formatBytes(r.bytes_written)}`, files: r.outputs };
+      let text = `${listo()} ${tr("{n} {n:título|títulos}", { n: r.outputs.length })} · ${formatBytes(r.bytes_written)}`;
+      if (r.locked) text += `\n${tr("O disco ía cifrado e non atopei libdvdcss: se o vídeo sae roto, falta a biblioteca.")}`;
+      for (const s of r.short) text += `\n${tr("O título {n} sae con {got} e o disco di {expected}: pode faltar o final.", { n: s.number, got: hhmm(s.got), expected: hhmm(s.expected) })}`;
+      return { text, files: r.outputs };
     });
+  }
+
+  /** Un disco de datos cos vídeos, fotos ou música dentro: os ficheiros entran na lista como calquera outro. */
+  async function addDiscFiles() {
+    const list = await engine.expandPaths([`${source}\\`]).catch(() => []);
+    if (!list.length) {
+      toast(tr("Non atopei ficheiros neste disco."), { kind: "warn" });
+      return;
+    }
+    dialog.set(null);
+    await addPaths(list);
   }
 
   async function runIso() {
@@ -509,44 +528,51 @@
       {:else if info?.kind === "dvd"}
         {#if needsFull}
           <ExtensionGate needs={needDvd} />
-        {:else if needsCss}
-          <div class="css" data-testid="disc-css">
-            <p>{$t("Este DVD ten protección (CSS). Para lelo fai falta o ficheiro libdvdcss-2.dll (64 bits) neste cartafol:")}</p>
-            <p class="path selectable">{info.dvd?.css_folder ?? ""}</p>
-            <div class="row">
-              <button class="btn" on:click={openCss}>{$t("Abrir o cartafol")}</button>
-              <button class="btn" on:click={load}>{$t("Comprobar de novo")}</button>
+        {:else}
+          {#if needsCss}
+            <div class="css" data-testid="disc-css">
+              <p>{$t("Este DVD ten protección (CSS). Téntase copiar igual; se sae roto, pon o ficheiro libdvdcss-2.dll (64 bits) neste cartafol (se tes VLC, úsase a súa):")}</p>
+              <p class="path selectable">{info.dvd?.css_folder ?? ""}</p>
+              <div class="row">
+                <button class="btn" on:click={openCss}>{$t("Abrir o cartafol")}</button>
+                <button class="btn" on:click={load}>{$t("Comprobar de novo")}</button>
+              </div>
+              <p class="muted small">{$t("Usar un disco protexido é responsabilidade de quen o usa, segundo os termos da aplicación.")}</p>
             </div>
-            <p class="muted small">{$t("Usar un disco protexido é responsabilidade de quen o usa, segundo os termos da aplicación.")}</p>
-          </div>
-        {:else if info.problem}
-          <p class="status warn selectable" role="alert">{errText(info.problem)}</p>
-        {:else if unreadable}
-          <p class="status warn" role="alert">{$t("Non consigo ler este DVD. Limpa o disco e volve tentalo.")}</p>
-        {:else if info.dvd}
-          <Segmented label={$t("Formato")} options={[{ value: "mkv", label: "MKV" }, { value: "mp4", label: "MP4" }]} bind:value={dvdFormat} info={$t("MKV deixa o vídeo e o son tal e como están no disco, sen perder calidade. MP4 recodifica a H.264 ou H.265 e pesa moito menos.")} />
-          {#if dvdFormat === "mp4"}
-            <Segmented label={$t("Códec")} options={[{ value: "h264", label: "H.264" }, { value: "h265", label: "H.265" }]} bind:value={codec} info={$t("H.264 abre en todas partes; H.265 pesa menos a igual calidade.")} />
-            <Levels label={$t("Nivel de calidade")} levels={videoLevels} values={{ crf }} on:apply={(e) => (crf = e.detail.crf)} />
-            <Slider label={$t("Calidade (CRF)")} min={18} max={40} bind:value={crf} def={23} />
-            <Toggle label={$t("Desentrelazar")} bind:checked={deinterlace} hint={$t("Quita as liñas de peine do vídeo entrelazado, típico dos DVD. Só actúa nas imaxes que o necesitan.")} disabled={$busy} />
           {/if}
-          {#if audioLangs.length > 1}
-            <SelectField label={$t("Son")} bind:value={audioLang} options={audioChoices} />
+          {#if info.problem}
+            <p class="status warn selectable" role="alert">{errText(info.problem)}</p>
+          {:else if unreadable}
+            <p class="status warn" role="alert">{$t("Non consigo ler este DVD. Limpa o disco e volve tentalo.")}</p>
           {/if}
-          {#if subChoices.length > 1}
-            <SelectField label={dvdFormat === "mp4" ? $t("Subtítulos na imaxe") : $t("Subtítulos")} bind:value={subLang} options={subChoices} hint={dvdFormat === "mp4" ? $t("Queimar pon o subtítulo dentro da imaxe: non se pode quitar despois.") : undefined} />
+          {#if info.dvd}
+            <Segmented label={$t("Formato")} options={[{ value: "mp4", label: "MP4" }, { value: "mkv", label: "MKV" }]} bind:value={dvdFormat} info={$t("MP4 sae listo para ver en calquera sitio e pesa moito menos. MKV deixa o vídeo e o son tal cal están no disco.")} />
+            {#if dvdFormat === "mp4"}
+              <Segmented label={$t("Códec")} options={[{ value: "h264", label: "H.264" }, { value: "h265", label: "H.265" }]} bind:value={codec} info={$t("H.264 abre en todas partes; H.265 pesa menos a igual calidade.")} />
+              <Levels label={$t("Nivel de calidade")} levels={videoLevels} values={{ crf }} on:apply={(e) => (crf = e.detail.crf)} />
+              <Slider label={$t("Calidade (CRF)")} min={18} max={40} bind:value={crf} def={23} />
+              <Toggle label={$t("Desentrelazar")} bind:checked={deinterlace} hint={$t("Quita as liñas de peine do vídeo entrelazado, típico dos DVD. Só actúa nas imaxes que o necesitan.")} disabled={$busy} />
+            {/if}
+            {#if audioLangs.length > 1}
+              <SelectField label={$t("Son")} bind:value={audioLang} options={audioChoices} />
+            {/if}
+            {#if subChoices.length > 1}
+              <SelectField label={dvdFormat === "mp4" ? $t("Subtítulos na imaxe") : $t("Subtítulos")} bind:value={subLang} options={subChoices} hint={dvdFormat === "mp4" ? $t("Queimar pon o subtítulo dentro da imaxe: non se pode quitar despois.") : undefined} />
+            {/if}
+            <button class="btn primary block" on:click={runDvd} disabled={!dvdCount || $busy} data-testid="disc-go">
+              {dvdCount === 1 ? $t("Pasar 1 título") : tr("Pasar {n} {n:título|títulos}", { n: dvdCount })}
+            </button>
           {/if}
-          <button class="btn primary block" on:click={runDvd} disabled={!dvdCount || $busy} data-testid="disc-go">
-            {dvdCount === 1 ? $t("Pasar 1 título") : tr("Pasar {n} {n:título|títulos}", { n: dvdCount })}
-          </button>
         {/if}
         {#if info.can_copy_iso && !needsFull}
           <button class="btn block" on:click={runIso} disabled={$busy} data-testid="disc-iso">{$t("Copiar o disco a un ISO")}</button>
         {/if}
       {:else if info?.kind === "data"}
+        {#if /^[A-Za-z]:$/.test(source)}
+          <button class="btn primary block" on:click={addDiscFiles} disabled={$busy} data-testid="disc-files">{$t("Engadir os ficheiros do disco")}</button>
+        {/if}
         {#if info.can_copy_iso}
-          <button class="btn primary block" on:click={runIso} disabled={$busy} data-testid="disc-go">{$t("Gardar como ISO")}</button>
+          <button class="btn block" class:primary={!/^[A-Za-z]:$/.test(source)} on:click={runIso} disabled={$busy} data-testid="disc-go">{$t("Gardar como ISO")}</button>
         {:else}
           <p class="status muted">{$t("Esta imaxe é un disco de datos: xa é un ISO.")}</p>
         {/if}

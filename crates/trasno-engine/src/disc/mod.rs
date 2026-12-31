@@ -5,6 +5,7 @@
 //! - `drive`: unidades e lectura en bruto (só Windows).
 //! - `audio`: CD de audio a FLAC, MP3, M4A, Opus, OGG e WAV.
 //! - `dvd`: DVD-Video a MKV ou MP4 co demuxer `dvdvideo` de FFmpeg.
+//! - `vob`: o interior dun DVD (IFO, cifrado, lectura directa das celas).
 //! - `iso`: copia dun disco de datos a ISO.
 //! - `brainz`: nomes das pistas en MusicBrainz (só se se pide).
 
@@ -15,6 +16,7 @@ pub mod drive;
 pub mod dvd;
 pub mod iso;
 pub mod toc;
+pub mod vob;
 
 use crate::error::{EngineError, Result};
 use serde::Serialize;
@@ -70,9 +72,18 @@ fn label_of_path(p: &Path) -> String {
 fn dvd_info(source: &str, label: String, can_copy_iso: bool, bytes: Option<u64>) -> DiscInfo {
     let mut info = DiscInfo { source: source.into(), kind: Kind::Dvd, label, audio: None, dvd: None, can_copy_iso, bytes, needs_ffmpeg: false, problem: None, css: false };
     match dvd::open(source) {
-        Ok(d) => info.dvd = Some(d),
+        Ok(d) => {
+            // «Protegido» só se os sectores do vídeo van cifrados de verdade (non se adiviña polos erros de lectura).
+            info.css = d.scrambled && d.css_library.is_none();
+            if d.scrambled && d.css_library.is_some() && !d.readable {
+                info.problem = Some(EngineError::Disc { code: "css-lib", detail: String::new() }.wire());
+            } else if !d.readable && !d.scrambled && d.css_library.is_none() && drive::drive_letter(source).is_some() {
+                // Unha unidade que non deixa ler o vídeo: pode ser un disco sucio ou unha protección que Windows non deixa mirar.
+                info.problem = Some(EngineError::Disc { code: "unreadable-video", detail: String::new() }.wire());
+            }
+            info.dvd = Some(d);
+        }
         Err(EngineError::ExtensionMissing(_)) => info.needs_ffmpeg = true,
-        Err(EngineError::Disc { code: "css", .. }) => info.css = true,
         Err(e) => info.problem = Some(e.wire()),
     }
     info

@@ -185,13 +185,16 @@
             const r = await engine.resizeImage(f.path, out, fit, opts(f), false);
             before += f.size ?? 0;
             after += r.bytes_written;
-            rows[i] = { ...rows[i], state: "feito", text: `${r.from[0]}×${r.from[1]} → ${r.to[0]}×${r.to[1]} · ${formatBytes(r.bytes_written)}` };
+            const text = `${r.from[0]}×${r.from[1]} → ${r.to[0]}×${r.to[1]} · ${formatBytes(r.bytes_written)}`;
+            rows[i] = { ...rows[i], state: "feito", text };
             rows = rows;
+            return text;
           },
           (i, e) => {
             rows[i] = { ...rows[i], state: "erro", text: errText(e) };
             rows = rows;
           },
+          list.map((f) => f.name),
         );
         const bad = rows.filter((r) => r.state === "erro").length;
         if (bad) throw new Error(tr("{bad} de {total} {total:imaxe|imaxes} non {bad:saíu|saíron}. Na lista de abaixo ves cales.", { bad, total: list.length }));
