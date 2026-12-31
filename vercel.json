@@ -2,6 +2,14 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build:web",
   "outputDirectory": "dist-web",
+  "redirects": [
+    {
+      "source": "/((?!sw\\.js).*)",
+      "has": [{ "type": "host", "value": "arquivos-do-trasno.vercel.app" }],
+      "destination": "https://arquivosdotrasno.mafeter.com/$1",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

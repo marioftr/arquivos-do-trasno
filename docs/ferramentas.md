@@ -128,7 +128,7 @@ Tamén: TXT e Markdown a EPUB (os títulos de nivel 1 e 2, ou liñas como «Cap�
 
 Aínda sen facer (ver a folla de ruta): ampliar imaxes con IA (distinto de Redimensionar, que só remostrea), texto a voz e detección de duplicados.
 
-## Versión web (https://arquivos-do-trasno.vercel.app)
+## Versión web (https://arquivosdotrasno.mafeter.com)
 
 Páxinas: **Inicio** (presenta a web, co trasno animado que pestanexa), **Ferramentas** (todas, con buscador e filtro por tipo), **Descarga** (o último instalador de Windows directo desde GitHub Releases, máis ligazóns ao código, ás versións e aos erros) e **Privacidade**. Os ficheiros procésanse no navegador; a páxina de descarga pregunta a GitHub pola última versión só ao abrila.
 
