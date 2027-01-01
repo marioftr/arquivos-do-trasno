@@ -20,6 +20,17 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.5.5",
+    date: "2027-01-01",
+    title: { gl: "Discos: copia que non se rende", es: "Discos: copia que no se rinde", en: "Discs: copying that doesn't give up" },
+    changes: [
+      { kind: "fixed", gl: "A copia a ISO xa non aborta con «zonas protexidas»: copia o que se le e avisa.", es: "La copia a ISO ya no aborta con «zonas protegidas»: copia lo que se lee y avisa.", en: "ISO copy no longer aborts on “protected areas”: it copies what it can and warns." },
+      { kind: "new", gl: "Nome cambiable para a copia e para cada título dun DVD.", es: "Nombre cambiable para la copia y para cada título de un DVD.", en: "Editable name for the copy and for each DVD title." },
+      { kind: "new", gl: "Un disco de datos lista os seus ficheiros para elixir cales engadir.", es: "Un disco de datos lista sus archivos para elegir cuáles añadir.", en: "A data disc lists its files so you pick which to add." },
+      { kind: "new", gl: "O aviso de protección ten «Descargar VLC»: con VLC a copia úsao soa.", es: "El aviso de protección tiene «Descargar VLC»: con VLC la copia lo usa sola.", en: "The protection notice has “Download VLC”: with VLC, copying uses it on its own." },
+    ],
+  },
+  {
     version: "0.5.4",
     date: "2026-12-31",
     title: { gl: "Copiar discos con máis seguranza", es: "Copiar discos con más seguridad", en: "Safer disc copying" },
