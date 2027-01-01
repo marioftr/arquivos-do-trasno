@@ -224,3 +224,31 @@ fn imaxe_iso_cun_negro_con_pausa() {
     let r = dvd::rip(iso.to_str().unwrap(), &d.path().join("s"), &[1], &mkv()).unwrap();
     assert!(seconds(&r.outputs[0]) > 12.0);
 }
+
+/// Un ISO copiado dun DVD pódese pasar despois a MP4 (soltándoo na app): sae enteiro e xa convertido.
+#[test]
+fn un_iso_pasase_a_mp4() {
+    let d = tempfile::tempdir().unwrap();
+    let Some(dir) = make(d.path(), NEGRO_CON_PAUSA) else { return };
+    let iso = d.path().join("disco.iso");
+    make_iso(&dir.join("VIDEO_TS"), &iso);
+    let o = DvdOptions { format: "mp4".into(), codec: "h264".into(), hw: "cpu".into(), speed: "ultrafast".into(), crf: 30, ..Default::default() };
+    let r = dvd::rip(iso.to_str().unwrap(), &d.path().join("s"), &[1], &o).unwrap();
+    assert!(seconds(&r.outputs[0]) > 12.0);
+    assert_eq!(codecs(&r.outputs[0], "video"), vec!["h264"]);
+    assert_eq!(codecs(&r.outputs[0], "audio"), vec!["aac"]);
+}
+
+/// Cada título pode levar o seu nome e o disco dá nome ao cartafol; o que non se nomea sae co nome do disco.
+#[test]
+fn nomes_propios_dos_titulos() {
+    let d = tempfile::tempdir().unwrap();
+    let Some(dir) = make(d.path(), NEGRO) else { return };
+    let mut o = mkv();
+    o.name = "Vacacións".into();
+    o.title_names.insert(1, "Boda de Ana".into());
+    let r = dvd::rip(dir.to_str().unwrap(), &d.path().join("s"), &[1], &o).unwrap();
+    assert_eq!(r.outputs[0].file_name().unwrap(), "Boda de Ana.mkv");
+    let r = dvd::rip(dir.to_str().unwrap(), &d.path().join("t"), &[1], &DvdOptions { name: "Vacacións".into(), ..mkv() }).unwrap();
+    assert_eq!(r.outputs[0].file_name().unwrap(), "Vacacións.mkv");
+}

@@ -2984,10 +2984,14 @@
   "{n} con erro": "{n} con error",
   "O disco ía cifrado e non atopei libdvdcss: se o vídeo sae roto, falta a biblioteca.": "El disco iba cifrado y no he encontrado libdvdcss: si el vídeo sale roto, falta la biblioteca.",
   "Non atopei ficheiros neste disco.": "No he encontrado archivos en este disco.",
-  "Este DVD ten protección (CSS). Téntase copiar igual; se sae roto, pon o ficheiro libdvdcss-2.dll (64 bits) neste cartafol (se tes VLC, úsase a súa):": "Este DVD tiene protección (CSS). Se intenta copiar igualmente; si sale roto, pon el archivo libdvdcss-2.dll (64 bits) en esta carpeta (si tienes VLC, se usa el suyo):",
   "Engadir os ficheiros do disco": "Añadir los archivos del disco",
   "MP4 sae listo para ver en calquera sitio e pesa moito menos. MKV deixa o vídeo e o son tal cal están no disco.": "MP4 sale listo para ver en cualquier sitio y pesa mucho menos. MKV deja el vídeo y el sonido tal cual están en el disco.",
   "Co que se garda a copia.": "Con el que se guarda la copia.",
   "Engadir {n} {n:ficheiro|ficheiros}": "Añadir {n} {n:archivo|archivos}",
-  "Engadir {n} {n:ficheiro|ficheiros} máis do disco": "Añadir {n} {n:archivo|archivos} más del disco"
+  "Engadir {n} {n:ficheiro|ficheiros} máis do disco": "Añadir {n} {n:archivo|archivos} más del disco",
+  "Este DVD ten protección (CSS). Téntase copiar igual; se sae roto, instala VLC (a app usa a súa biblioteca) ou pon libdvdcss-2.dll (64 bits) neste cartafol:": "Este DVD tiene protección (CSS). Se intenta copiar igualmente; si sale roto, instala VLC (la app usa su biblioteca) o pon libdvdcss-2.dll (64 bits) en esta carpeta:",
+  "Descargar VLC": "Descargar VLC",
+  "Solta o ISO na app para pasalo a MP4.": "Suelta el ISO en la app para pasarlo a MP4.",
+  "Nome do cartafol. Cada título pode ter o seu.": "Nombre de la carpeta. Cada título puede tener el suyo.",
+  "Nome do título {n}": "Nombre del título {n}"
 }

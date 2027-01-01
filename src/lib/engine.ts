@@ -1018,6 +1018,8 @@ export interface DvdOptions {
   burn_lang: string;
   deinterlace: boolean;
   name: string;
+  /** Nome propio de cada título, polo seu número (se falta, vale o do disco). */
+  title_names: Record<number, string>;
 }
 export interface DvdReport { outputs: string[]; folder: string; bytes_written: number; direct: number[]; short: { number: number; expected: number; got: number }[]; locked: boolean }
 export interface IsoReport { output: string; bytes_written: number; lost: number }

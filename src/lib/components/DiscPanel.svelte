@@ -47,6 +47,8 @@
   let round = 0;
   /** Nome co que se garda a copia: o do disco, pero cambiable (moitos discos caseiros teñen un nome que non di nada). */
   let discName = "";
+  /** Nome de cada título do DVD (se se deixa baleiro, sae co nome do disco). */
+  let titleNames: Record<number, string> = {};
   /** Os ficheiros que leva o disco (só unidades de datos e DVD): `null` mentres se len. */
   let files: engine.DiscFile[] | null = null;
   let pickedFiles = new Set<string>();
@@ -84,6 +86,7 @@
     files = null;
     pickedFiles = new Set();
     discName = "";
+    titleNames = {};
     openErr = "";
     resetAudio();
     resetDvd();
@@ -333,6 +336,8 @@
   // Protegido só se os sectores do vídeo van cifrados de verdade; un disco que non se le por outra causa non é «protexido».
   $: needsCss = !!info && info.kind === "dvd" && !needsFull && info.css;
   $: unreadable = !!info?.dvd && !info.dvd.readable && !needsCss;
+  /** VLC é un reprodutor libre e legal que leva a biblioteca: abre a súa páxina oficial e, unha vez instalado, a app úsao soa. */
+  const getVlc = () => engine.openUrl("https://www.videolan.org/vlc/download-windows.html").catch(() => toast(tr("A ligazón non se deixou abrir. Ensaiei, pero nada."), { kind: "warn" }));
   async function openCss() {
     await engine.discOpenCssFolder().catch(() => {});
   }
@@ -392,6 +397,7 @@
       burn_lang: mp4 ? subLang : "",
       deinterlace,
       name: ownName(),
+      title_names: Object.fromEntries([...picked].map((n) => [n, (titleNames[n] ?? "").trim()]).filter(([, v]) => v)),
     };
     const list = [...picked].sort((x, y) => x - y);
     await go(ownName(), async () => {
@@ -432,6 +438,7 @@
       outputHook.fn?.(r.output);
       let text = `${listo()} ${fileNameOf(r.output)} · ${formatBytes(r.bytes_written)}`;
       if (r.lost) text += `\n${tr("Non puiden ler {n} {n:sector|sectores}: quedaron a cero.", { n: r.lost })}`;
+      if (info?.kind === "dvd") text += `\n${tr("Solta o ISO na app para pasalo a MP4.")}`;
       return { text, files: [] };
     });
   }
@@ -492,7 +499,7 @@
       {/if}
 
       {#if info && !opening && (info.kind === "dvd" || info.kind === "data")}
-        <TextField label={$t("Nome")} bind:value={discName} placeholder={info.label} disabled={$busy} hint={$t("Co que se garda a copia.")} />
+        <TextField label={$t("Nome")} bind:value={discName} placeholder={info.label} disabled={$busy} hint={info.kind === "dvd" && picked.size > 1 ? $t("Nome do cartafol. Cada título pode ter o seu.") : $t("Co que se garda a copia.")} />
       {/if}
 
       {#if info?.kind === "audio" && info.audio}
@@ -553,6 +560,9 @@
                     <span class="name">{tr("Título {n}", { n: ti.number })}{ti.number === mainTitle ? ` · ${tr("principal")}` : ""} <span class="muted">· {tr("{n} {n:capítulo|capítulos}", { n: ti.chapters })} · {ti.width}×{ti.height}</span></span>
                     <span class="dur muted">{hhmm(ti.seconds)}</span>
                   </label>
+                  {#if picked.has(ti.number)}
+                    <input class="edit own" type="text" bind:value={titleNames[ti.number]} placeholder={picked.size > 1 ? `${ownName()} - ${tr("Título {n}", { n: String(ti.number).padStart(2, "0") })}` : ownName()} aria-label={tr("Nome do título {n}", { n: ti.number })} disabled={$busy} />
+                  {/if}
                 </li>
               {/each}
             </ul>
@@ -578,9 +588,10 @@
         {:else}
           {#if needsCss}
             <div class="css" data-testid="disc-css">
-              <p>{$t("Este DVD ten protección (CSS). Téntase copiar igual; se sae roto, pon o ficheiro libdvdcss-2.dll (64 bits) neste cartafol (se tes VLC, úsase a súa):")}</p>
+              <p>{$t("Este DVD ten protección (CSS). Téntase copiar igual; se sae roto, instala VLC (a app usa a súa biblioteca) ou pon libdvdcss-2.dll (64 bits) neste cartafol:")}</p>
               <p class="path selectable">{info.dvd?.css_folder ?? ""}</p>
               <div class="row">
+                <button class="btn primary" on:click={getVlc} data-testid="disc-vlc">{$t("Descargar VLC")}</button>
                 <button class="btn" on:click={openCss}>{$t("Abrir o cartafol")}</button>
                 <button class="btn" on:click={load}>{$t("Comprobar de novo")}</button>
               </div>
@@ -661,13 +672,14 @@
   .wide ul { flex: 1; min-height: 0; max-height: none; }
   .all { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.7rem; font-size: var(--fs-md); font-weight: var(--fw-medium); border-bottom: 1px solid var(--border); cursor: pointer; }
   ul { list-style: none; margin: 0; padding: 0.2rem 0; max-height: 9.5rem; overflow-y: auto; }
-  li { display: flex; align-items: center; gap: 0.55rem; padding: 0.25rem 0.7rem; font-size: var(--fs-md); }
+  li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.55rem; padding: 0.25rem 0.7rem; font-size: var(--fs-md); }
   li label { display: flex; align-items: center; gap: 0.55rem; flex: 1; min-width: 0; cursor: pointer; }
   li:hover { background: var(--bg-hover); }
   input[type="checkbox"] { flex: none; }
   .num { flex: none; min-width: 1.6rem; text-align: right; color: var(--text-faint); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .edit { padding: 0.15rem 0.4rem; }
+  .own { flex: 1 1 100%; margin-left: 3.1rem; min-width: 0; }
   .dur { flex: none; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
   @media (max-width: 820px) {
     .form.wide { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "side" "opts"; grid-template-rows: none; }

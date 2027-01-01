@@ -370,8 +370,10 @@ pub struct DvdOptions {
     /// En MP4, o idioma do subtítulo que se queima na imaxe (baleiro: ningún).
     pub burn_lang: String,
     pub deinterlace: bool,
-    /// Nome do disco, para nomear os ficheiros.
+    /// Nome do disco, para nomear os ficheiros (e o cartafol, se saen varios títulos).
     pub name: String,
+    /// Nome propio de cada título (polo seu número): se falta ou está baleiro, vale o do disco.
+    pub title_names: std::collections::HashMap<u32, String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -744,7 +746,11 @@ pub fn rip(source: &str, dir: &Path, titles: &[u32], o: &DvdOptions) -> Result<D
                 })
                 .or_else(|| layout.as_ref().and_then(|l| ifo_titles(l).into_iter().find(|t| t.number == *n)))
                 .ok_or_else(|| fail("unreadable", format!("título {n}")))?;
-            let stem = if made_folder { format!("{base} - Título {n:02}") } else { base.clone() };
+            let stem = match o.title_names.get(n).map(|s| s.trim()).filter(|s| !s.is_empty()) {
+                Some(own) => safe_name(own),
+                None if made_folder => format!("{base} - Título {n:02}"),
+                None => base.clone(),
+            };
             let out = free_path(&folder, &stem, ext);
             let part = folder.join(format!(".trasno-{}.part.{ext}", uuid::Uuid::new_v4()));
             ffmpeg::set_progress_phase(i as f64 / titles.len() as f64, 1.0 / titles.len() as f64);
