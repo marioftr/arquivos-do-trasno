@@ -140,6 +140,51 @@ pub fn copy(root: &str, dir: &Path, name: &str, files: &[String]) -> Result<File
             out.bytes_written += got;
             out.outputs.push(dst);
         }
+        // Rescate: os ficheiros con sectores sen ler reléense con máis calma e a unidade lenta; queda a mellor copia de cada un.
+        let letter = super::drive::drive_letter(root);
+        if let (Some(letter), true) = (letter.as_deref(), out.problems.iter().any(|p| p.lost > 0)) {
+            super::drive::set_read_speed(letter, super::drive::SLOW_KBPS);
+            for round in 0..2u64 {
+                for p in out.problems.iter_mut().filter(|p| p.lost > 0) {
+                    if ffmpeg::cancelled_here() {
+                        super::drive::set_read_speed(letter, super::drive::MAX_KBPS);
+                        return Err(EngineError::Cancelled);
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(300 * (round + 1)));
+                    let src = base.join(&p.name);
+                    let dst = folder.join(&p.name);
+                    let part = dst.with_file_name(format!(".trasno-{}.part", uuid::Uuid::new_v4()));
+                    let tried = (|| -> Result<u32> {
+                        let mut f = std::fs::File::open(&src)?;
+                        let len = f.metadata()?.len();
+                        let mut w = std::fs::File::create(&part)?;
+                        let lost = copy_stream(&mut f, &mut w, len, &mut |_| if ffmpeg::cancelled_here() { Err(EngineError::Cancelled) } else { Ok(()) })?;
+                        w.flush()?;
+                        Ok(lost)
+                    })();
+                    match tried {
+                        Ok(lost) if lost < p.lost => {
+                            let _ = std::fs::remove_file(&dst);
+                            std::fs::rename(&part, &dst)?;
+                            p.lost = lost;
+                        }
+                        Err(EngineError::Cancelled) => {
+                            let _ = std::fs::remove_file(&part);
+                            super::drive::set_read_speed(letter, super::drive::MAX_KBPS);
+                            return Err(EngineError::Cancelled);
+                        }
+                        _ => {
+                            let _ = std::fs::remove_file(&part);
+                        }
+                    }
+                }
+                out.problems.retain(|p| p.missing || p.lost > 0);
+                if !out.problems.iter().any(|p| p.lost > 0) {
+                    break;
+                }
+            }
+            super::drive::set_read_speed(letter, super::drive::MAX_KBPS);
+        }
         Ok(())
     })();
     match result {

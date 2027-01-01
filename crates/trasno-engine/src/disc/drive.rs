@@ -53,6 +53,7 @@ mod imp {
     const IOCTL_CDROM_READ_TOC: u32 = 0x0002_4000;
     const IOCTL_CDROM_RAW_READ: u32 = 0x0002_403E;
     const IOCTL_CDROM_READ_TOC_EX: u32 = 0x0002_4054;
+    const IOCTL_CDROM_SET_SPEED: u32 = 0x0002_4060;
     const IOCTL_DISK_GET_LENGTH_INFO: u32 = 0x0007_405C;
     const DRIVE_CDROM: u32 = 5;
     /// Sector dun disco de datos.
@@ -144,6 +145,15 @@ mod imp {
             Ok(())
         }
 
+        /// Pide á unidade que lea a `kbps` KB/s (0xFFFF: o máximo). Unha unidade lenta le mellor un disco cansado. É só un desexo: se non o acepta, non pasa nada.
+        pub fn set_read_speed(&self, kbps: u16) -> bool {
+            // CDROM_SET_SPEED: tipo de petición (0 = CdromSetSpeed), velocidade de lectura, de gravación e rotación (0 = a de sempre).
+            let mut req = [0u8; 12];
+            req[4..6].copy_from_slice(&kbps.to_le_bytes());
+            req[6..8].copy_from_slice(&0xFFFFu16.to_le_bytes());
+            self.ioctl(IOCTL_CDROM_SET_SPEED, &req, &mut []).is_ok()
+        }
+
         /// Tamaño do disco en bytes (para copialo tal cal).
         pub fn length(&self) -> std::io::Result<u64> {
             let mut b = [0u8; 8];
@@ -217,6 +227,23 @@ mod imp {
 
 #[cfg(windows)]
 pub use imp::{Device, DATA_SECTOR};
+
+/// Velocidade lenta para reler o que non se leu á primeira (KB/s: uns 8x nun CD, 1x nun DVD) e o máximo para deixar a unidade como estaba.
+pub const SLOW_KBPS: u16 = 1400;
+pub const MAX_KBPS: u16 = 0xFFFF;
+
+/// Pide á unidade `letter` («D:») unha velocidade de lectura. Sen unidade ou noutros sistemas, non fai nada. Devolve se a unidade a aceptou.
+pub fn set_read_speed(letter: &str, kbps: u16) -> bool {
+    #[cfg(windows)]
+    {
+        Device::open(letter).map(|d| d.set_read_speed(kbps)).unwrap_or(false)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (letter, kbps);
+        false
+    }
+}
 
 /// As unidades de disco que hai no equipo, co que levan dentro.
 pub fn list() -> Vec<DriveInfo> {
