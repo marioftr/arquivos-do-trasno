@@ -2100,6 +2100,12 @@ pub async fn disc_open(source: String) -> Result<trasno_engine::disc::DiscInfo, 
     blocking_bg(move || trasno_engine::disc::open(&source).map_err(to_err)).await
 }
 
+/// Os ficheiros dun disco de datos (ou o que sobra ao carón do vídeo dun DVD).
+#[tauri::command]
+pub async fn disc_list_files(source: String, skip_video: bool) -> Result<Vec<trasno_engine::disc::DiscFile>, String> {
+    blocking_bg(move || Ok(trasno_engine::disc::list_files(&source, skip_video))).await
+}
+
 /// Se un camiño é un disco (unha unidade, un ISO, un CUE ou un cartafol `VIDEO_TS`).
 #[tauri::command]
 pub async fn disc_is_disc(path: String) -> Result<bool, String> {

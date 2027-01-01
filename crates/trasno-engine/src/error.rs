@@ -149,7 +149,6 @@ impl EngineError {
                     "unreadable-video" => "Non consigo ler o vídeo deste disco. Límpao e volve tentalo; se é un DVD comercial, pode levar protección (CSS).",
                     "no-dvd-titles" => "Non atopo títulos de vídeo neste disco.",
                     "unreadable" => "O disco non se deixa ler: {detail}",
-                    "protected-copy" => "Non puiden copiar o disco tal cal: ten zonas protexidas. Convírteo a MKV ou MP4 en vez de copialo.",
                     "no-tracks" => "Non hai pistas elixidas para copiar.",
                     "data-image" => "Esta imaxe é un disco de datos: xa é un ISO e non hai que copiar nada.",
                     _ => "Non puiden traballar con este disco: {detail}",

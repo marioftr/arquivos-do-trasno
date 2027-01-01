@@ -45,6 +45,13 @@
   let opening = false;
   let openErr = "";
   let round = 0;
+  /** Nome co que se garda a copia: o do disco, pero cambiable (moitos discos caseiros teñen un nome que non di nada). */
+  let discName = "";
+  /** Os ficheiros que leva o disco (só unidades de datos e DVD): `null` mentres se len. */
+  let files: engine.DiscFile[] | null = null;
+  let pickedFiles = new Set<string>();
+  const isDrive = (s: string) => /^[A-Za-z]:$/.test(s);
+  const ownName = () => discName.trim() || info?.label || "";
 
   const job = createJob();
   const busy = job.busy;
@@ -74,6 +81,9 @@
   async function load() {
     const mine = ++round;
     info = null;
+    files = null;
+    pickedFiles = new Set();
+    discName = "";
     openErr = "";
     resetAudio();
     resetDvd();
@@ -83,8 +93,20 @@
       const r = await engine.discOpen(source);
       if (mine !== round) return;
       info = r;
+      discName = r.label;
       if (r.audio) initAudio(r.audio);
       if (r.dvd) initDvd(r.dvd);
+      // O que leva o disco ademais do vídeo (ou todo, se é de datos): léese sen facer agardar a xanela.
+      if (isDrive(source) && (r.kind === "data" || r.kind === "dvd")) {
+        void engine
+          .discListFiles(source, r.kind === "dvd")
+          .catch(() => [])
+          .then((l) => {
+            if (mine !== round) return;
+            files = l;
+            pickedFiles = new Set(l.map((f) => f.path));
+          });
+      }
     } catch (e) {
       if (mine === round) openErr = errText(e);
     } finally {
@@ -369,10 +391,10 @@
       sub_langs: mp4 ? [] : subLang === "*" ? subLangs : subLang ? [subLang] : [],
       burn_lang: mp4 ? subLang : "",
       deinterlace,
-      name: info!.label,
+      name: ownName(),
     };
     const list = [...picked].sort((x, y) => x - y);
-    await go(info!.label, async () => {
+    await go(ownName(), async () => {
       const r = await engine.discRipDvd(source, dir, list, options);
       for (const p of r.outputs) outputHook.fn?.(p);
       let text = `${listo()} ${tr("{n} {n:título|títulos}", { n: r.outputs.length })} · ${formatBytes(r.bytes_written)}`;
@@ -382,9 +404,9 @@
     });
   }
 
-  /** Un disco de datos cos vídeos, fotos ou música dentro: os ficheiros entran na lista como calquera outro. */
+  /** Os ficheiros elixidos do disco entran na lista como calquera outro. */
   async function addDiscFiles() {
-    const list = await engine.expandPaths([`${source}\\`]).catch(() => []);
+    const list = (files ?? []).filter((f) => pickedFiles.has(f.path)).map((f) => f.path);
     if (!list.length) {
       toast(tr("Non atopei ficheiros neste disco."), { kind: "warn" });
       return;
@@ -392,13 +414,21 @@
     dialog.set(null);
     await addPaths(list);
   }
+  function flipFile(p: string) {
+    if (pickedFiles.has(p)) pickedFiles.delete(p);
+    else pickedFiles.add(p);
+    pickedFiles = new Set(pickedFiles);
+  }
+  $: allFiles = !!files?.length && pickedFiles.size === files.length;
+  const toggleFiles = () => (pickedFiles = allFiles ? new Set() : new Set(files?.map((f) => f.path) ?? []));
+  $: filesBytes = (files ?? []).filter((f) => pickedFiles.has(f.path)).reduce((a, f) => a + f.size, 0);
 
   async function runIso() {
     if (!info?.can_copy_iso || $busy) return;
     const dir = await startDir("iso");
     if (!dir) return;
-    await go(info.label, async () => {
-      const r = await engine.discCopyIso(source, dir, info!.label);
+    await go(ownName(), async () => {
+      const r = await engine.discCopyIso(source, dir, ownName());
       outputHook.fn?.(r.output);
       let text = `${listo()} ${fileNameOf(r.output)} · ${formatBytes(r.bytes_written)}`;
       if (r.lost) text += `\n${tr("Non puiden ler {n} {n:sector|sectores}: quedaron a cero.", { n: r.lost })}`;
@@ -430,7 +460,7 @@
   $: totalBytes = info?.bytes ? formatBytes(info.bytes) : "";
   /** Se o disco ten unha lista de pistas ou títulos: a xanela de fóra ponse máis ancha. */
   export let wide = false;
-  $: wide = !!info && !opening && ((info.kind === "audio" && !!info.audio) || (info.kind === "dvd" && !!info.dvd && info.dvd.titles.length > 1));
+  $: wide = !!info && !opening && ((info.kind === "audio" && !!info.audio) || (info.kind === "dvd" && !!info.dvd && info.dvd.titles.length > 1) || (info.kind === "data" && !!files?.length));
 </script>
 
   <div class="form" class:wide data-testid="disc-dialog">
@@ -459,6 +489,10 @@
             {/if}
           </span>
         </div>
+      {/if}
+
+      {#if info && !opening && (info.kind === "dvd" || info.kind === "data")}
+        <TextField label={$t("Nome")} bind:value={discName} placeholder={info.label} disabled={$busy} hint={$t("Co que se garda a copia.")} />
       {/if}
 
       {#if info?.kind === "audio" && info.audio}
@@ -492,6 +526,19 @@
                   <span class="num">{tk.number}</span>
                   <input class="name edit" type="text" bind:value={titles[tk.number]} placeholder={tr("Pista {n}", { n: tk.number })} aria-label={tr("Título da pista {n}", { n: tk.number })} disabled={$busy} />
                   <span class="dur muted">{hhmm(tk.seconds)}</span>
+                </li>
+              {/each}
+            </ul>
+          {:else if info.kind === "data" && files}
+            <label class="all"><input type="checkbox" checked={allFiles} use:some={pickedFiles.size > 0 && !allFiles} on:change={toggleFiles} /> <span>{tr("{n} de {m} {m:ficheiro|ficheiros}", { n: pickedFiles.size, m: files.length })}{filesBytes ? ` · ${formatBytes(filesBytes)}` : ""}</span></label>
+            <ul class="scrollbar-thin" data-testid="disc-file-list">
+              {#each files as f (f.path)}
+                <li>
+                  <label>
+                    <input type="checkbox" checked={pickedFiles.has(f.path)} on:change={() => flipFile(f.path)} />
+                    <span class="name" title={f.name}>{f.name}</span>
+                    <span class="dur muted">{formatBytes(f.size)}</span>
+                  </label>
                 </li>
               {/each}
             </ul>
@@ -564,15 +611,24 @@
             </button>
           {/if}
         {/if}
+        {#if files?.length}
+          <button class="btn block" on:click={addDiscFiles} disabled={$busy} data-testid="disc-files">{tr("Engadir {n} {n:ficheiro|ficheiros} máis do disco", { n: files.length })}</button>
+        {/if}
         {#if info.can_copy_iso && !needsFull}
           <button class="btn block" on:click={runIso} disabled={$busy} data-testid="disc-iso">{$t("Copiar o disco a un ISO")}</button>
         {/if}
       {:else if info?.kind === "data"}
-        {#if /^[A-Za-z]:$/.test(source)}
-          <button class="btn primary block" on:click={addDiscFiles} disabled={$busy} data-testid="disc-files">{$t("Engadir os ficheiros do disco")}</button>
+        {#if isDrive(source)}
+          {#if files === null}
+            <p class="status muted" role="status">{$t("Lendo o disco…")}</p>
+          {:else if files.length}
+            <button class="btn primary block" on:click={addDiscFiles} disabled={$busy || !pickedFiles.size} data-testid="disc-files">{tr("Engadir {n} {n:ficheiro|ficheiros}", { n: pickedFiles.size })}</button>
+          {:else}
+            <p class="status muted">{$t("Non atopei ficheiros neste disco.")}</p>
+          {/if}
         {/if}
         {#if info.can_copy_iso}
-          <button class="btn block" class:primary={!/^[A-Za-z]:$/.test(source)} on:click={runIso} disabled={$busy} data-testid="disc-go">{$t("Gardar como ISO")}</button>
+          <button class="btn block" class:primary={!isDrive(source)} on:click={runIso} disabled={$busy} data-testid="disc-go">{$t("Gardar como ISO")}</button>
         {:else}
           <p class="status muted">{$t("Esta imaxe é un disco de datos: xa é un ISO.")}</p>
         {/if}

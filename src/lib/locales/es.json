@@ -2951,7 +2951,6 @@
   "O título {n} sae con {got} e o disco di {expected}: pode faltar o final.": "El título {n} sale con {got} y el disco dice {expected}: puede faltar el final.",
   "Non atopo títulos de vídeo neste disco.": "No encuentro títulos de vídeo en este disco.",
   "O disco non se deixa ler: {detail}": "El disco no se deja leer: {detail}",
-  "Non puiden copiar o disco tal cal: ten zonas protexidas. Convírteo a MKV ou MP4 en vez de copialo.": "No pude copiar el disco tal cual: tiene zonas protegidas. Conviértelo a MKV o MP4 en vez de copiarlo.",
   "Non hai pistas elixidas para copiar.": "No hay pistas elegidas para copiar.",
   "Esta imaxe é un disco de datos: xa é un ISO e non hai que copiar nada.": "Esta imagen es un disco de datos: ya es un ISO y no hay nada que copiar.",
   "Non puiden traballar con este disco: {detail}": "No pude trabajar con este disco: {detail}",
@@ -2987,5 +2986,8 @@
   "Non atopei ficheiros neste disco.": "No he encontrado archivos en este disco.",
   "Este DVD ten protección (CSS). Téntase copiar igual; se sae roto, pon o ficheiro libdvdcss-2.dll (64 bits) neste cartafol (se tes VLC, úsase a súa):": "Este DVD tiene protección (CSS). Se intenta copiar igualmente; si sale roto, pon el archivo libdvdcss-2.dll (64 bits) en esta carpeta (si tienes VLC, se usa el suyo):",
   "Engadir os ficheiros do disco": "Añadir los archivos del disco",
-  "MP4 sae listo para ver en calquera sitio e pesa moito menos. MKV deixa o vídeo e o son tal cal están no disco.": "MP4 sale listo para ver en cualquier sitio y pesa mucho menos. MKV deja el vídeo y el sonido tal cual están en el disco."
+  "MP4 sae listo para ver en calquera sitio e pesa moito menos. MKV deixa o vídeo e o son tal cal están no disco.": "MP4 sale listo para ver en cualquier sitio y pesa mucho menos. MKV deja el vídeo y el sonido tal cual están en el disco.",
+  "Co que se garda a copia.": "Con el que se guarda la copia.",
+  "Engadir {n} {n:ficheiro|ficheiros}": "Añadir {n} {n:archivo|archivos}",
+  "Engadir {n} {n:ficheiro|ficheiros} máis do disco": "Añadir {n} {n:archivo|archivos} más del disco"
 }

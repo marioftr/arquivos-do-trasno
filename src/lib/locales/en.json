@@ -2951,7 +2951,6 @@
   "O título {n} sae con {got} e o disco di {expected}: pode faltar o final.": "Title {n} comes out at {got} while the disc says {expected}: the end may be missing.",
   "Non atopo títulos de vídeo neste disco.": "I can't find any video titles on this disc.",
   "O disco non se deixa ler: {detail}": "The disc can't be read: {detail}",
-  "Non puiden copiar o disco tal cal: ten zonas protexidas. Convírteo a MKV ou MP4 en vez de copialo.": "I couldn't copy the disc as it is: it has protected areas. Convert it to MKV or MP4 instead.",
   "Non hai pistas elixidas para copiar.": "No tracks are chosen to copy.",
   "Esta imaxe é un disco de datos: xa é un ISO e non hai que copiar nada.": "This image is a data disc: it already is an ISO and there is nothing to copy.",
   "Non puiden traballar con este disco: {detail}": "I couldn't work with this disc: {detail}",
@@ -2987,5 +2986,8 @@
   "Non atopei ficheiros neste disco.": "I found no files on this disc.",
   "Este DVD ten protección (CSS). Téntase copiar igual; se sae roto, pon o ficheiro libdvdcss-2.dll (64 bits) neste cartafol (se tes VLC, úsase a súa):": "This DVD has copy protection (CSS). It is copied anyway; if it comes out broken, put the libdvdcss-2.dll file (64-bit) in this folder (if you have VLC, its copy is used):",
   "Engadir os ficheiros do disco": "Add the disc's files",
-  "MP4 sae listo para ver en calquera sitio e pesa moito menos. MKV deixa o vídeo e o son tal cal están no disco.": "MP4 is ready to play anywhere and weighs much less. MKV keeps the video and sound exactly as on the disc."
+  "MP4 sae listo para ver en calquera sitio e pesa moito menos. MKV deixa o vídeo e o son tal cal están no disco.": "MP4 is ready to play anywhere and weighs much less. MKV keeps the video and sound exactly as on the disc.",
+  "Co que se garda a copia.": "The copy is saved with it.",
+  "Engadir {n} {n:ficheiro|ficheiros}": "Add {n} {n:file|files}",
+  "Engadir {n} {n:ficheiro|ficheiros} máis do disco": "Add {n} more {n:file|files} from the disc"
 }

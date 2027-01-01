@@ -67,6 +67,7 @@ pub fn run() {
             commands::disc_drives,
             commands::disc_open,
             commands::disc_is_disc,
+            commands::disc_list_files,
             commands::disc_status,
             commands::disc_lookup,
             commands::disc_cover,

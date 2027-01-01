@@ -15,6 +15,47 @@ pub struct IsoReport {
     pub lost: u32,
 }
 
+/// Le un anaco de sectores (`buf`, múltiplo de 2048) con `read(desde_o_principio_do_anaco, saída)`. O que non se pode ler queda a cero e cóntase.
+/// Nunca falla: un disco con zonas que a unidade non deixa ler (riscos, protección) cópiase igual, coas zonas a cero, e dáse o número de sectores perdidos.
+/// `bad_run` leva a conta de sectores perdidos seguidos: dentro dunha zona mala non se insiste (senón un disco con miles de sectores malos tardaría horas).
+fn read_chunk(read: &mut dyn FnMut(u64, &mut [u8]) -> bool, buf: &mut [u8], bad_run: &mut u32) -> u32 {
+    const SECTOR: usize = 2048;
+    let deep = *bad_run < 64;
+    for attempt in 0..if deep { 3 } else { 1 } {
+        if read(0, buf) {
+            *bad_run = 0;
+            return 0;
+        }
+        if deep && attempt < 2 {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+        }
+    }
+    let mut lost = 0;
+    for s in 0..buf.len() / SECTOR {
+        let slice = &mut buf[s * SECTOR..(s + 1) * SECTOR];
+        // Un sector malo ás veces sae á segunda ou á terceira: non se dá por perdido á primeira (fóra das zonas malas).
+        let tries = if *bad_run < 64 { 4 } else { 1 };
+        let mut got = false;
+        for attempt in 0..tries {
+            if read((s * SECTOR) as u64, slice) {
+                got = true;
+                break;
+            }
+            if attempt + 1 < tries {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+            }
+        }
+        if got {
+            *bad_run = 0;
+        } else {
+            slice.fill(0);
+            lost += 1;
+            *bad_run += 1;
+        }
+    }
+    lost
+}
+
 #[cfg(windows)]
 pub fn copy(source: &str, dir: &Path, name: &str) -> Result<IsoReport> {
     use std::io::Write;
@@ -32,7 +73,7 @@ pub fn copy(source: &str, dir: &Path, name: &str) -> Result<IsoReport> {
     let result = (|| -> Result<u32> {
         let mut file = std::fs::File::create(&part)?;
         let mut buf = vec![0u8; (CHUNK * SECTOR) as usize];
-        let (mut at, mut lost) = (0u64, 0u32);
+        let (mut at, mut lost, mut bad_run) = (0u64, 0u32, 0u32);
         while at < total {
             // Pausa e cancelar: o traballo non é de FFmpeg, así que se atenden aquí.
             while ffmpeg::is_paused() && !ffmpeg::cancelled_here() {
@@ -42,40 +83,7 @@ pub fn copy(source: &str, dir: &Path, name: &str) -> Result<IsoReport> {
                 return Err(EngineError::Cancelled);
             }
             let n = (total - at).min(CHUNK * SECTOR) as usize;
-            let mut ok = false;
-            for attempt in 0..3 {
-                if matches!(dev.read_at(at, &mut buf[..n]), Ok(g) if g == n) {
-                    ok = true;
-                    break;
-                }
-                if attempt < 2 {
-                    std::thread::sleep(std::time::Duration::from_millis(40));
-                }
-            }
-            if !ok {
-                for s in 0..(n as u64 / SECTOR) {
-                    let slice = &mut buf[(s * SECTOR) as usize..((s + 1) * SECTOR) as usize];
-                    // Un sector malo ás veces sae á segunda ou á terceira: non se dá por perdido á primeira.
-                    let mut got = false;
-                    for attempt in 0..4 {
-                        if matches!(dev.read_at(at + s * SECTOR, slice), Ok(g) if g as u64 == SECTOR) {
-                            got = true;
-                            break;
-                        }
-                        if attempt < 3 {
-                            std::thread::sleep(std::time::Duration::from_millis(30));
-                        }
-                    }
-                    if !got {
-                        slice.fill(0);
-                        lost += 1;
-                    }
-                }
-                // Un disco con protección contra copia dá erros por zonas enteiras: non vale a pena seguir.
-                if lost > 256 && u64::from(lost) * SECTOR * 20 > at + n as u64 {
-                    return Err(EngineError::Disc { code: "protected-copy", detail: String::new() });
-                }
-            }
+            lost += read_chunk(&mut |off, out| matches!(dev.read_at(at + off, out), Ok(g) if g == out.len()), &mut buf[..n], &mut bad_run);
             file.write_all(&buf[..n])?;
             at += n as u64;
             ffmpeg::report_progress(at as f64 / total as f64);
@@ -99,4 +107,57 @@ pub fn copy(source: &str, dir: &Path, name: &str) -> Result<IsoReport> {
 #[cfg(not(windows))]
 pub fn copy(_source: &str, _dir: &Path, _name: &str) -> Result<IsoReport> {
     Err(EngineError::Disc { code: "windows-only", detail: String::new() })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unha_zona_que_non_se_le_non_aborta_a_copia() {
+        // 8 sectores de 2048: os sectores 2 a 5 dan erro sempre; os demais len ben.
+        let mut buf = vec![7u8; 8 * 2048];
+        let mut run = 0;
+        let mut calls = 0;
+        let lost = read_chunk(
+            &mut |off, out| {
+                calls += 1;
+                let first = (off / 2048) as usize;
+                let sectors = out.len() / 2048;
+                if (first..first + sectors).any(|s| (2..6).contains(&s)) {
+                    return false;
+                }
+                out.fill(1);
+                true
+            },
+            &mut buf,
+            &mut run,
+        );
+        assert_eq!(lost, 4);
+        assert!(buf[..2 * 2048].iter().all(|b| *b == 1), "os sectores bos quedan lidos");
+        assert!(buf[2 * 2048..6 * 2048].iter().all(|b| *b == 0), "os malos quedan a cero");
+        assert!(buf[6 * 2048..].iter().all(|b| *b == 1));
+        assert_eq!(run, 0, "ao ler ben outra vez remata a zona mala");
+        assert!(calls > 0);
+    }
+
+    #[test]
+    fn dentro_dunha_zona_mala_non_insiste() {
+        // Un anaco enteiro perdido con `bad_run` alto: unha lectura do anaco e unha por sector, sen repetir.
+        let mut buf = vec![7u8; 128 * 2048];
+        let mut run = 1000;
+        let mut calls = 0u32;
+        let lost = read_chunk(
+            &mut |_, _| {
+                calls += 1;
+                false
+            },
+            &mut buf,
+            &mut run,
+        );
+        assert_eq!(lost, 128);
+        assert_eq!(calls, 1 + 128);
+        assert_eq!(run, 1128);
+        assert!(buf.iter().all(|b| *b == 0));
+    }
 }

@@ -1023,6 +1023,14 @@ export interface DvdReport { outputs: string[]; folder: string; bytes_written: n
 export interface IsoReport { output: string; bytes_written: number; lost: number }
 export const discDrives = (): Promise<DriveInfo[]> => call("disc_drives");
 export const discOpen = (source: string): Promise<DiscInfo> => call("disc_open", { source });
+export interface DiscFile {
+  path: string;
+  /** Camiño dentro do disco, con «/». */
+  name: string;
+  size: number;
+}
+/** Os ficheiros dun disco montado; con `skipVideo`, sen o que é do DVD-Video. */
+export const discListFiles = (source: string, skipVideo = false): Promise<DiscFile[]> => call("disc_list_files", { source, skipVideo });
 export const discIsDisc = (path: string): Promise<boolean> => call("disc_is_disc", { path });
 export const discStatus = (): Promise<DiscStatus> => call("disc_status");
 export const discLookup = (discId: string, toc: string): Promise<BrainzRelease[]> => call("disc_lookup", { discId, toc });

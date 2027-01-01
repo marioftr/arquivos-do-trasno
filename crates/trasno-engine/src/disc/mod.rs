@@ -51,6 +51,50 @@ pub struct DiscInfo {
     pub css: bool,
 }
 
+/// Un ficheiro que leva un disco de datos.
+#[derive(Debug, Clone, Serialize)]
+pub struct DiscFile {
+    /// Camiño completo (na unidade).
+    pub path: String,
+    /// Camiño dentro do disco, con `/`.
+    pub name: String,
+    pub size: u64,
+}
+
+/// Todos os ficheiros dun disco montado (unha unidade ou un cartafol), en orde e con cartafoles dentro de cartafoles (ata 5000 e 12 niveis).
+/// Co `video_ts`, non conta o que é do DVD-Video (`VIDEO_TS` e `AUDIO_TS`): eses vanse polos títulos.
+pub fn list_files(root: &str, skip_video: bool) -> Vec<DiscFile> {
+    const MAX: usize = 5000;
+    fn walk(base: &Path, dir: &Path, depth: u32, skip_video: bool, out: &mut Vec<DiscFile>) {
+        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        let mut entries: Vec<_> = rd.flatten().collect();
+        entries.sort_by_key(|e| e.file_name().to_string_lossy().to_lowercase());
+        for e in entries {
+            if out.len() >= MAX {
+                return;
+            }
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Ok(t) = e.file_type() else { continue };
+            let p = e.path();
+            if t.is_dir() {
+                let sys = name.eq_ignore_ascii_case("System Volume Information") || name.starts_with('$');
+                let video = depth == 0 && skip_video && (name.eq_ignore_ascii_case("VIDEO_TS") || name.eq_ignore_ascii_case("AUDIO_TS"));
+                if depth < 12 && !sys && !video {
+                    walk(base, &p, depth + 1, skip_video, out);
+                }
+            } else if t.is_file() {
+                let rel = p.strip_prefix(base).unwrap_or(&p).to_string_lossy().replace('\\', "/");
+                out.push(DiscFile { path: p.to_string_lossy().into_owned(), name: rel, size: e.metadata().map(|m| m.len()).unwrap_or(0) });
+            }
+        }
+    }
+    let base = dvd::normalize(root);
+    let base = Path::new(&base);
+    let mut out = Vec::new();
+    walk(base, base, 0, skip_video, &mut out);
+    out
+}
+
 fn unknown(source: &str) -> EngineError {
     EngineError::Disc { code: "unknown-source", detail: source.into() }
 }
@@ -174,6 +218,22 @@ pub fn status() -> Status {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lista_os_ficheiros_do_disco_e_deixa_o_video_aparte() {
+        let d = tempfile::tempdir().unwrap();
+        let r = d.path();
+        for f in ["notas.txt", "Fotos/2020/a.jpg", "Fotos/b.jpg", "VIDEO_TS/VTS_01_1.VOB", "System Volume Information/x.dat", "$RECYCLE.BIN/y"] {
+            let p = r.join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, b"12345").unwrap();
+        }
+        let names = |skip| list_files(r.to_str().unwrap(), skip).into_iter().map(|f| f.name).collect::<Vec<_>>();
+        assert_eq!(names(false), vec!["Fotos/2020/a.jpg", "Fotos/b.jpg", "notas.txt", "VIDEO_TS/VTS_01_1.VOB"]);
+        assert_eq!(names(true), vec!["Fotos/2020/a.jpg", "Fotos/b.jpg", "notas.txt"]);
+        assert!(list_files(r.to_str().unwrap(), true).iter().all(|f| f.size == 5 && Path::new(&f.path).is_file()));
+        assert!(list_files("Z:\\non-existe", false).is_empty());
+    }
 
     #[test]
     fn detecta_video_ts_nun_iso() {
