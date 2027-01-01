@@ -817,7 +817,11 @@ pub async fn expand_paths(paths: Vec<String>) -> Vec<String> {
         fn walk(dir: &std::path::Path, depth: u32, out: &mut Vec<String>) {
             let Ok(rd) = std::fs::read_dir(dir) else { return };
             let mut entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
-            entries.sort();
+            // Cartafoles primeiro e orde natural («IMG_2» antes ca «IMG_10»), como o Explorador: as fotos entran na orde do disco.
+            entries.sort_by(|a, b| {
+                let name = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                b.is_dir().cmp(&a.is_dir()).then_with(|| trasno_engine::comic::natural(&name(a), &name(b)))
+            });
             for p in entries {
                 if out.len() >= 3000 {
                     return;
@@ -2104,6 +2108,12 @@ pub async fn disc_open(source: String) -> Result<trasno_engine::disc::DiscInfo, 
 #[tauri::command]
 pub async fn disc_list_files(source: String, skip_video: bool) -> Result<Vec<trasno_engine::disc::DiscFile>, String> {
     blocking_bg(move || Ok(trasno_engine::disc::list_files(&source, skip_video))).await
+}
+
+/// Copia os ficheiros elixidos dun disco de datos a un cartafol novo.
+#[tauri::command]
+pub async fn disc_copy_files(source: String, dir: String, name: String, files: Vec<String>) -> Result<trasno_engine::disc::files::FilesReport, String> {
+    blocking(move || trasno_engine::disc::files::copy(&source, std::path::Path::new(&dir), &name, &files).map_err(to_err)).await
 }
 
 /// Se un camiño é un disco (unha unidade, un ISO, un CUE ou un cartafol `VIDEO_TS`).

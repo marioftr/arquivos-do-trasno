@@ -20,6 +20,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.5.6",
+    date: "2027-01-02",
+    title: { gl: "Discos de datos con fotos, sen estragos", es: "Discos de datos con fotos, sin estropicios", en: "Photo data discs, without damage" },
+    changes: [
+      { kind: "new", gl: "Copiar os ficheiros dun disco a un cartafol, coa mesma estrutura e orde.", es: "Copiar los archivos de un disco a una carpeta, con la misma estructura y orden.", en: "Copy a disc's files to a folder, with the same structure and order." },
+      { kind: "better", gl: "Di que ficheiros quedaron estragados e cantos sectores non se leron.", es: "Dice qué archivos quedaron dañados y cuántos sectores no se leyeron.", en: "It lists which files came out damaged and how many sectors were unreadable." },
+      { kind: "fixed", gl: "As fotos entran na lista na orde do disco («IMG_2» antes ca «IMG_10»).", es: "Las fotos entran en la lista en el orden del disco («IMG_2» antes que «IMG_10»).", en: "Photos enter the list in disc order (“IMG_2” before “IMG_10”)." },
+      { kind: "better", gl: "Un sector que non se le tenta de novo con paciencia antes de darse por perdido.", es: "Un sector que no se lee se reintenta con paciencia antes de darlo por perdido.", en: "An unreadable sector is retried patiently before it is given up." },
+      { kind: "better", gl: "Os vídeos do DVD compróbanse antes de entregalos; avisos do disco en impersoal.", es: "Los vídeos del DVD se comprueban antes de entregarlos; avisos del disco en impersonal.", en: "DVD videos are checked before delivery; disc notices are impersonal." },
+    ],
+  },
+  {
     version: "0.5.5",
     date: "2027-01-01",
     title: { gl: "Discos: copia que non se rende", es: "Discos: copia que no se rinde", en: "Discs: copying that doesn't give up" },

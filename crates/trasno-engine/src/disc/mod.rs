@@ -7,6 +7,7 @@
 //! - `dvd`: DVD-Video a MKV ou MP4 co demuxer `dvdvideo` de FFmpeg.
 //! - `vob`: o interior dun DVD (IFO, cifrado, lectura directa das celas).
 //! - `iso`: copia dun disco de datos a ISO.
+//! - `files`: copia dos ficheiros dun disco de datos a un cartafol.
 //! - `brainz`: nomes das pistas en MusicBrainz (só se se pide).
 
 pub mod audio;
@@ -14,6 +15,7 @@ pub mod brainz;
 pub mod cue;
 pub mod drive;
 pub mod dvd;
+pub mod files;
 pub mod iso;
 pub mod toc;
 pub mod vob;
@@ -68,7 +70,11 @@ pub fn list_files(root: &str, skip_video: bool) -> Vec<DiscFile> {
     fn walk(base: &Path, dir: &Path, depth: u32, skip_video: bool, out: &mut Vec<DiscFile>) {
         let Ok(rd) = std::fs::read_dir(dir) else { return };
         let mut entries: Vec<_> = rd.flatten().collect();
-        entries.sort_by_key(|e| e.file_name().to_string_lossy().to_lowercase());
+        // Como o Explorador: primeiro os cartafoles e despois os ficheiros, cada grupo en orde natural («IMG_2» antes ca «IMG_10»).
+        entries.sort_by(|a, b| {
+            let dir = |e: &std::fs::DirEntry| e.file_type().map(|t| t.is_dir()).unwrap_or(false);
+            dir(b).cmp(&dir(a)).then_with(|| crate::comic::natural(&a.file_name().to_string_lossy(), &b.file_name().to_string_lossy()))
+        });
         for e in entries {
             if out.len() >= MAX {
                 return;
@@ -220,6 +226,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn as_fotos_van_en_orde_natural_e_cada_cartafol_xunto() {
+        let d = tempfile::tempdir().unwrap();
+        for f in ["DCIM/100/IMG_10.jpg", "DCIM/100/IMG_2.jpg", "DCIM/100/IMG_1.jpg", "DCIM/101/IMG_1.jpg", "DCIM/IMG_3.jpg", "a.jpg"] {
+            let p = d.path().join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, b"x").unwrap();
+        }
+        let n: Vec<String> = list_files(d.path().to_str().unwrap(), false).into_iter().map(|f| f.name).collect();
+        assert_eq!(n, vec!["DCIM/100/IMG_1.jpg", "DCIM/100/IMG_2.jpg", "DCIM/100/IMG_10.jpg", "DCIM/101/IMG_1.jpg", "DCIM/IMG_3.jpg", "a.jpg"]);
+    }
+
+    #[test]
     fn lista_os_ficheiros_do_disco_e_deixa_o_video_aparte() {
         let d = tempfile::tempdir().unwrap();
         let r = d.path();
@@ -229,7 +247,7 @@ mod tests {
             std::fs::write(p, b"12345").unwrap();
         }
         let names = |skip| list_files(r.to_str().unwrap(), skip).into_iter().map(|f| f.name).collect::<Vec<_>>();
-        assert_eq!(names(false), vec!["Fotos/2020/a.jpg", "Fotos/b.jpg", "notas.txt", "VIDEO_TS/VTS_01_1.VOB"]);
+        assert_eq!(names(false), vec!["Fotos/2020/a.jpg", "Fotos/b.jpg", "VIDEO_TS/VTS_01_1.VOB", "notas.txt"]);
         assert_eq!(names(true), vec!["Fotos/2020/a.jpg", "Fotos/b.jpg", "notas.txt"]);
         assert!(list_files(r.to_str().unwrap(), true).iter().all(|f| f.size == 5 && Path::new(&f.path).is_file()));
         assert!(list_files("Z:\\non-existe", false).is_empty());

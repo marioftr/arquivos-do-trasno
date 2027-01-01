@@ -32,7 +32,7 @@ pub fn is_image_name(name: &str) -> bool {
 }
 
 /// Orde «natural»: «pax2» vai antes ca «pax10».
-fn natural(a: &str, b: &str) -> Ordering {
+pub fn natural(a: &str, b: &str) -> Ordering {
     let chunks = |s: &str| -> Vec<(bool, u64, String)> {
         let mut out = Vec::new();
         let mut cur = String::new();

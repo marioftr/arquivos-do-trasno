@@ -337,13 +337,13 @@
   $: needsCss = !!info && info.kind === "dvd" && !needsFull && info.css;
   $: unreadable = !!info?.dvd && !info.dvd.readable && !needsCss;
   /** VLC é un reprodutor libre e legal que leva a biblioteca: abre a súa páxina oficial e, unha vez instalado, a app úsao soa. */
-  const getVlc = () => engine.openUrl("https://www.videolan.org/vlc/download-windows.html").catch(() => toast(tr("A ligazón non se deixou abrir. Ensaiei, pero nada."), { kind: "warn" }));
+  const getVlc = () => engine.openUrl("https://www.videolan.org/vlc/download-windows.html").catch(() => toast(tr("A ligazón non se abriu."), { kind: "warn" }));
   async function openCss() {
     await engine.discOpenCssFolder().catch(() => {});
   }
 
   // ---- copiar
-  async function startDir(kind: "audio" | "dvd" | "iso") {
+  async function startDir(kind: "audio" | "dvd" | "iso" | "files") {
     const base = await (kind === "audio" ? audioDir() : kind === "dvd" ? videoDir() : downloadDir()).catch(() => "");
     // Unha unidade non se pode gardar «ao carón»: vai ao cartafol de música, vídeos ou descargas. Unha imaxe ou un cartafol, ao seu carón.
     const drive = /^[A-Za-z]:\\?$/.test(source);
@@ -373,7 +373,7 @@
       const r = await engine.discRipAudio(source, dir, options);
       for (const p of r.outputs) outputHook.fn?.(p);
       let text = `${listo()} ${tr("{n} {n:pista|pistas}", { n: options.tracks.length })} · ${formatBytes(r.bytes_written)}`;
-      if (r.stats.lost) text += `\n${tr("Non puiden ler {n} {n:sector|sectores}: quedaron en silencio.", { n: r.stats.lost })}`;
+      if (r.stats.lost) text += `\n${tr("{n} {n:sector|sectores} sen ler: quedaron en silencio.", { n: r.stats.lost })}`;
       if (r.stats.unstable) text += `\n${tr("{n} {n:anaco|anacos} non saíron iguais dúas veces: se hai cortes, limpa o disco e volve copialo.", { n: r.stats.unstable })}`;
       return { text, files: r.outputs.filter((p) => !/\.cue$/i.test(p)) };
     });
@@ -404,7 +404,7 @@
       const r = await engine.discRipDvd(source, dir, list, options);
       for (const p of r.outputs) outputHook.fn?.(p);
       let text = `${listo()} ${tr("{n} {n:título|títulos}", { n: r.outputs.length })} · ${formatBytes(r.bytes_written)}`;
-      if (r.locked) text += `\n${tr("O disco ía cifrado e non atopei libdvdcss: se o vídeo sae roto, falta a biblioteca.")}`;
+      if (r.locked) text += `\n${tr("O disco ía cifrado e non hai libdvdcss: se o vídeo sae roto, falta a biblioteca.")}`;
       for (const s of r.short) text += `\n${tr("O título {n} sae con {got} e o disco di {expected}: pode faltar o final.", { n: s.number, got: hhmm(s.got), expected: hhmm(s.expected) })}`;
       return { text, files: r.outputs };
     });
@@ -414,7 +414,7 @@
   async function addDiscFiles() {
     const list = (files ?? []).filter((f) => pickedFiles.has(f.path)).map((f) => f.path);
     if (!list.length) {
-      toast(tr("Non atopei ficheiros neste disco."), { kind: "warn" });
+      toast(tr("Non hai ficheiros neste disco."), { kind: "warn" });
       return;
     }
     dialog.set(null);
@@ -429,6 +429,23 @@
   const toggleFiles = () => (pickedFiles = allFiles ? new Set() : new Set(files?.map((f) => f.path) ?? []));
   $: filesBytes = (files ?? []).filter((f) => pickedFiles.has(f.path)).reduce((a, f) => a + f.size, 0);
 
+  /** Copia os ficheiros elixidos do disco a un cartafol novo, coa mesma estrutura, e di cales non saíron enteiros. */
+  async function runFiles() {
+    const list = (files ?? []).filter((f) => pickedFiles.has(f.path)).map((f) => f.path);
+    if (!list.length || $busy) return;
+    const dir = await startDir("files");
+    if (!dir) return;
+    await go(ownName(), async () => {
+      const r = await engine.discCopyFiles(source, dir, ownName(), list);
+      let text = `${listo()} ${tr("{n} {n:ficheiro|ficheiros}", { n: r.outputs.length })} · ${formatBytes(r.bytes_written)}`;
+      for (const p of r.problems.slice(0, 5)) {
+        text += `\n${p.missing ? tr("«{name}» non se puido ler e non está na copia.", { name: p.name }) : tr("«{name}» ten {n} {n:sector|sectores} sen ler: pode estar estragado.", { name: p.name, n: p.lost })}`;
+      }
+      if (r.problems.length > 5) text += `\n${tr("E {n} {n:ficheiro|ficheiros} máis con problemas.", { n: r.problems.length - 5 })}`;
+      return { text, files: [] };
+    });
+  }
+
   async function runIso() {
     if (!info?.can_copy_iso || $busy) return;
     const dir = await startDir("iso");
@@ -437,7 +454,7 @@
       const r = await engine.discCopyIso(source, dir, ownName());
       outputHook.fn?.(r.output);
       let text = `${listo()} ${fileNameOf(r.output)} · ${formatBytes(r.bytes_written)}`;
-      if (r.lost) text += `\n${tr("Non puiden ler {n} {n:sector|sectores}: quedaron a cero.", { n: r.lost })}`;
+      if (r.lost) text += `\n${tr("{n} {n:sector|sectores} sen ler: quedaron a cero.", { n: r.lost })}`;
       if (info?.kind === "dvd") text += `\n${tr("Solta o ISO na app para pasalo a MP4.")}`;
       return { text, files: [] };
     });
@@ -601,7 +618,7 @@
           {#if info.problem}
             <p class="status warn selectable" role="alert">{errText(info.problem)}</p>
           {:else if unreadable}
-            <p class="status warn" role="alert">{$t("Non consigo ler este DVD. Limpa o disco e volve tentalo.")}</p>
+            <p class="status warn" role="alert">{$t("Este DVD non se le. Limpa o disco e volve tentalo.")}</p>
           {/if}
           {#if info.dvd}
             <Segmented label={$t("Formato")} options={[{ value: "mp4", label: "MP4" }, { value: "mkv", label: "MKV" }]} bind:value={dvdFormat} info={$t("MP4 sae listo para ver en calquera sitio e pesa moito menos. MKV deixa o vídeo e o son tal cal están no disco.")} />
@@ -633,9 +650,10 @@
           {#if files === null}
             <p class="status muted" role="status">{$t("Lendo o disco…")}</p>
           {:else if files.length}
-            <button class="btn primary block" on:click={addDiscFiles} disabled={$busy || !pickedFiles.size} data-testid="disc-files">{tr("Engadir {n} {n:ficheiro|ficheiros}", { n: pickedFiles.size })}</button>
+            <button class="btn primary block" on:click={runFiles} disabled={$busy || !pickedFiles.size} data-testid="disc-copy-files">{tr("Copiar {n} {n:ficheiro|ficheiros}", { n: pickedFiles.size })}</button>
+            <button class="btn block" on:click={addDiscFiles} disabled={$busy || !pickedFiles.size} data-testid="disc-files">{$t("Engadir á lista")}</button>
           {:else}
-            <p class="status muted">{$t("Non atopei ficheiros neste disco.")}</p>
+            <p class="status muted">{$t("Non hai ficheiros neste disco.")}</p>
           {/if}
         {/if}
         {#if info.can_copy_iso}

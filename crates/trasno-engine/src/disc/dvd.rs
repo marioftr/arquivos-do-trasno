@@ -708,6 +708,14 @@ fn rip_title(c: &Ctx, t: &DvdTitle, o: &DvdOptions, part: &Path) -> Result<Done>
     }
 }
 
+/// O que sae ten que abrirse de verdade: un vídeo con duración. Un ficheiro que non se le non se entrega coma se estivese ben.
+fn check_output(p: &Path) -> Result<()> {
+    let v = ffmpeg::probe(p).map_err(|_| EngineError::EmptyOrCorruptOutput)?;
+    let has_video = v["streams"].as_array().is_some_and(|s| s.iter().any(|x| x["codec_type"] == "video"));
+    let secs = v["format"]["duration"].as_str().and_then(|d| d.parse::<f64>().ok()).unwrap_or(0.0);
+    if has_video && secs > 0.0 { Ok(()) } else { Err(EngineError::EmptyOrCorruptOutput) }
+}
+
 /// Copia os títulos elixidos a `dir`. Con varios, van a un cartafol novo co nome do disco.
 pub fn rip(source: &str, dir: &Path, titles: &[u32], o: &DvdOptions) -> Result<DvdReport> {
     if titles.is_empty() {
@@ -756,7 +764,7 @@ pub fn rip(source: &str, dir: &Path, titles: &[u32], o: &DvdOptions) -> Result<D
             ffmpeg::set_progress_phase(i as f64 / titles.len() as f64, 1.0 / titles.len() as f64);
             match rip_title(&ctx, &t, o, &part) {
                 Ok(d) => {
-                    crate::integrity::assert_non_empty_file(&part).inspect_err(|_| {
+                    crate::integrity::assert_non_empty_file(&part).and_then(|_| check_output(&part)).inspect_err(|_| {
                         let _ = std::fs::remove_file(&part);
                     })?;
                     std::fs::rename(&part, &out).map_err(EngineError::Io)?;

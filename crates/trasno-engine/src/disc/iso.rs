@@ -31,6 +31,7 @@ fn read_chunk(read: &mut dyn FnMut(u64, &mut [u8]) -> bool, buf: &mut [u8], bad_
         }
     }
     let mut lost = 0;
+    let mut bad: Vec<usize> = Vec::new();
     for s in 0..buf.len() / SECTOR {
         let slice = &mut buf[s * SECTOR..(s + 1) * SECTOR];
         // Un sector malo ás veces sae á segunda ou á terceira: non se dá por perdido á primeira (fóra das zonas malas).
@@ -49,8 +50,28 @@ fn read_chunk(read: &mut dyn FnMut(u64, &mut [u8]) -> bool, buf: &mut [u8], bad_
             *bad_run = 0;
         } else {
             slice.fill(0);
-            lost += 1;
+            bad.push(s);
             *bad_run += 1;
+        }
+    }
+    // Segunda volta, con paciencia, aos sectores malos (un disco cansado ás veces o dá cando a unidade descansa). Se a zona está morta, non se insiste.
+    let patient = bad.len() <= 64;
+    for s in bad {
+        let slice = &mut buf[s * SECTOR..(s + 1) * SECTOR];
+        let mut got = false;
+        for attempt in 0..if patient { 8 } else { 0 } {
+            if read((s * SECTOR) as u64, slice) {
+                got = true;
+                break;
+            }
+            if attempt < 7 {
+                std::thread::sleep(std::time::Duration::from_millis(40));
+            }
+        }
+        if got {
+            *bad_run = 0;
+        } else {
+            lost += 1;
         }
     }
     lost

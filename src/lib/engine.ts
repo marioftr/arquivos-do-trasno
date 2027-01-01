@@ -1031,6 +1031,8 @@ export interface DiscFile {
   name: string;
   size: number;
 }
+export interface FilesReport { folder: string; outputs: string[]; bytes_written: number; problems: { name: string; lost: number; missing: boolean }[] }
+export const discCopyFiles = (source: string, dir: string, name: string, files: string[]): Promise<FilesReport> => call("disc_copy_files", { source, dir, name, files });
 /** Os ficheiros dun disco montado; con `skipVideo`, sen o que é do DVD-Video. */
 export const discListFiles = (source: string, skipVideo = false): Promise<DiscFile[]> => call("disc_list_files", { source, skipVideo });
 export const discIsDisc = (path: string): Promise<boolean> => call("disc_is_disc", { path });
